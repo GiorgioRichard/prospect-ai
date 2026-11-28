@@ -1,5 +1,14 @@
 # Changelog
 
+## Não lançado — E03 perfil comercial
+- Perfis comerciais por workspace (vários por workspace): nome, serviços, nichos e cidades; concorrência otimista com `expectedVersion` (409 em conflito).
+- Catálogos versionados no domínio: `services-v1` (9 serviços) e `niches-v1` (15 nichos com mapeamento para tags OSM; cobertura a validar no E04).
+- Municípios do IBGE (5.571, API de Localidades v1) em migração de seed; busca sem acento por prefixo e início de palavra (`GET /v1/municipalities`).
+- RLS: membros leem perfis; somente OWNER/ADMIN escrevem; municípios são referência pública somente leitura.
+- Web: Configurações → Perfis comerciais (lista, criação, edição, exclusão), campo de cidades com autocompletar acessível (combobox ARIA, teclado) e convite na visão geral.
+- Sem limite de quantidade de cidades/nichos por perfil (decisão do E03); o corpo da requisição continua limitado a 100 KB.
+- Testes: 14 de RLS no banco, 36 na API (10 novos), 7 de contratos, 23 de domínio, 33 no web; CRUD verificado manualmente na tela.
+
 ## Não lançado — E02b login na web
 - Login por magic link (Supabase Auth) no Next.js 16; sessão em cookies httpOnly renovada no `proxy.ts`; o navegador não fala com Supabase nem com a API diretamente.
 - Telas: login, onboarding (primeiro workspace), visão geral do workspace, Configurações · Membros (adicionar por ID, alterar papel, remover/sair) com ações conforme o papel.

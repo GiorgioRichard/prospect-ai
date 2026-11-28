@@ -24,6 +24,48 @@ model Organization {
   updatedAt DateTime     @default(now()) @updatedAt
   members   Membership[]
   leads     Lead[]
+  profiles  CommercialProfile[]
+}
+
+/// Referência global (IBGE), somente leitura para a aplicação; sem tenant.
+model Municipality {
+  id             Int             @id
+  name           String
+  uf             String          @db.Char(2)
+  nameNormalized String
+  regions        ProfileRegion[]
+
+  @@index([uf])
+}
+
+/// Perfil comercial do workspace (SRS RF02). Códigos de serviço/nicho vêm dos catálogos do domínio.
+model CommercialProfile {
+  id             String          @id @default(uuid()) @db.Uuid
+  organizationId String          @db.Uuid
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  services       String[]
+  niches         String[]
+  version        Int             @default(0)
+  createdBy      String          @db.Uuid
+  updatedBy      String          @db.Uuid
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @default(now()) @updatedAt
+  regions        ProfileRegion[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, name])
+}
+
+model ProfileRegion {
+  organizationId String            @db.Uuid
+  profileId      String            @db.Uuid
+  municipalityId Int
+  profile        CommercialProfile @relation(fields: [organizationId, profileId], references: [organizationId, id], onDelete: Cascade)
+  municipality   Municipality      @relation(fields: [municipalityId], references: [id])
+
+  @@id([profileId, municipalityId])
+  @@index([organizationId, profileId])
 }
 
 model Membership {

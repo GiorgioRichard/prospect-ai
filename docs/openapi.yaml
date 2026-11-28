@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Prospect AI API
-  version: 0.2.0
+  version: 0.3.0
   description: >
-    Contratos v1 implementados até o E02 (auth/workspace/RBAC). Fonte de verdade dos
+    Contratos v1 implementados até o E03 (perfil comercial). Fonte de verdade dos
     schemas: packages/contracts (Zod). Regras gerais em docs/API.md.
 servers:
   - url: http://localhost:4000
@@ -134,6 +134,109 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /v1/municipalities:
+    get:
+      summary: Busca municípios (IBGE) por nome, sem acento; prefixo primeiro, depois início de palavra
+      parameters:
+        - { name: query, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 60 } }
+        - { name: uf, in: query, required: false, schema: { type: string, pattern: "^[A-Za-z]{2}$" } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
+      responses:
+        "200":
+          description: Municípios encontrados
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties: { items: { type: array, items: { $ref: "#/components/schemas/Municipality" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/profiles:
+    parameters: [{ $ref: "#/components/parameters/workspaceId" }]
+    get:
+      summary: Lista perfis comerciais (qualquer papel)
+      parameters: [{ $ref: "#/components/parameters/cursor" }, { $ref: "#/components/parameters/limit" }]
+      responses:
+        "200":
+          description: Página de perfis
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/CommercialProfile" } }
+                  nextCursor: { type: [string, "null"] }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Cria perfil comercial (OWNER/ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateProfileBody" }
+      responses:
+        "201":
+          description: Criado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommercialProfile" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/profiles/{profileId}:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: Detalhe do perfil
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommercialProfile" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      summary: Altera perfil (OWNER/ADMIN) com concorrência otimista; 409 se a versão mudou
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expectedVersion]
+              minProperties: 2
+              properties:
+                expectedVersion: { type: integer, minimum: 0 }
+                name: { type: string, minLength: 1, maxLength: 100 }
+                services: { $ref: "#/components/schemas/ServiceCodes" }
+                niches: { $ref: "#/components/schemas/NicheCodes" }
+                municipalityIds: { $ref: "#/components/schemas/MunicipalityIds" }
+      responses:
+        "200":
+          description: Atualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommercialProfile" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Remove perfil (OWNER/ADMIN)
+      responses:
+        "204": { description: Removido }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
 components:
   securitySchemes:
     bearerAuth:
@@ -180,6 +283,54 @@ components:
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/Member" } }
         nextCursor: { type: [string, "null"] }
+    ServiceCodes:
+      description: Catálogo services-v1 (packages/domain/src/catalog.ts); sem repetição
+      type: array
+      minItems: 1
+      uniqueItems: true
+      items: { type: string, enum: [WEBSITE, LANDING_PAGE, ECOMMERCE, SEO, BRANDING, SOCIAL_MEDIA, PAID_TRAFFIC, SYSTEMS, MOBILE_APP] }
+    NicheCodes:
+      description: Catálogo niches-v1 com mapeamento para tags OSM; sem repetição
+      type: array
+      minItems: 1
+      uniqueItems: true
+      items:
+        type: string
+        enum: [RESTAURANTS_BARS, CAFES_BAKERIES, MEDICAL_CLINICS, DENTISTRY, BEAUTY, GYMS, LAW, ACCOUNTING, REAL_ESTATE, AUTO_REPAIR, PETS, LODGING, EDUCATION, CLOTHING, CONSTRUCTION]
+    MunicipalityIds:
+      description: Códigos IBGE de 7 dígitos; sem limite de quantidade; sem repetição
+      type: array
+      minItems: 1
+      uniqueItems: true
+      items: { type: integer, minimum: 1000000, maximum: 9999999 }
+    Municipality:
+      type: object
+      required: [id, name, uf]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        uf: { type: string, minLength: 2, maxLength: 2 }
+    CreateProfileBody:
+      type: object
+      additionalProperties: false
+      required: [name, services, niches, municipalityIds]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        services: { $ref: "#/components/schemas/ServiceCodes" }
+        niches: { $ref: "#/components/schemas/NicheCodes" }
+        municipalityIds: { $ref: "#/components/schemas/MunicipalityIds" }
+    CommercialProfile:
+      type: object
+      required: [id, name, services, niches, regions, version, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        services: { $ref: "#/components/schemas/ServiceCodes" }
+        niches: { $ref: "#/components/schemas/NicheCodes" }
+        regions: { type: array, items: { $ref: "#/components/schemas/Municipality" } }
+        version: { type: integer, minimum: 0 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
     Error:
       type: object
       required: [code, message, requestId]
