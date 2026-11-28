@@ -26,6 +26,7 @@ import {
 import { getUserId } from "./auth.js";
 import { HttpError } from "./http-error.js";
 import { decodeCursor, toPage } from "./pagination.js";
+import { requireActorRole } from "./tenant.js";
 import { parseInput } from "./validation.js";
 
 const workspaceParamsSchema = z.object({ workspaceId: z.uuid() });
@@ -39,16 +40,6 @@ interface MembershipRow {
 
 function toMember(row: MembershipRow): Member {
   return { userId: row.userId, role: row.role, createdAt: row.createdAt.toISOString() };
-}
-
-/** Papel do usuário no workspace. Fora do tenant (ou inexistente) => 404, sem revelar existência. */
-async function requireActorRole(tx: TenantTx, workspaceId: string, userId: string): Promise<Role> {
-  const membership = await tx.membership.findUnique({
-    where: { organizationId_userId: { organizationId: workspaceId, userId } },
-    select: { role: true },
-  });
-  if (!membership) throw new HttpError("NOT_FOUND", "Workspace não encontrado");
-  return membership.role;
 }
 
 async function requireMember(tx: TenantTx, workspaceId: string, userId: string): Promise<MembershipRow> {

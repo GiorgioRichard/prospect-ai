@@ -7,6 +7,21 @@ export {
 } from "./errors.js";
 export { healthResponseSchema, type HealthResponse } from "./health.js";
 export {
+  commercialProfileSchema,
+  createProfileBodySchema,
+  municipalityListSchema,
+  municipalitySchema,
+  municipalitySearchQuerySchema,
+  nicheCodeSchema,
+  serviceCodeSchema,
+  updateProfileBodySchema,
+  type CommercialProfile,
+  type CreateProfileBody,
+  type Municipality,
+  type MunicipalitySearchQuery,
+  type UpdateProfileBody,
+} from "./profiles.js";
+export {
   addMemberBodySchema,
   createWorkspaceBodySchema,
   memberSchema,

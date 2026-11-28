@@ -8,6 +8,19 @@ export {
   type ServiceScore,
 } from "./scoring.js";
 export {
+  NICHES,
+  NICHE_CATALOG_VERSION,
+  NICHE_CODES,
+  SERVICE_CATALOG_VERSION,
+  SERVICE_CODES,
+  SERVICE_LABELS,
+  canManageProfiles,
+  normalizeSearchText,
+  type NicheCode,
+  type OsmTag,
+  type ServiceCode,
+} from "./catalog.js";
+export {
   ROLES,
   canManageMembers,
   canWrite,
