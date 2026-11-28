@@ -7,6 +7,7 @@ import type { BusinessProvider } from "@prospect-ai/providers";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { csvExternalId } from "./import-job.js";
+const noFetch = () => Promise.reject(new Error("sem rede nos testes"));
 import { processNextJob } from "./worker.js";
 
 const CAMPINAS = 3509502;
@@ -19,7 +20,7 @@ let userId: string;
 const noProvider: BusinessProvider = {
   search: () => Promise.reject(new Error("não deve consultar provedor")),
 };
-const deps = () => ({ prisma, provider: noProvider, pollMs: 50, lockSeconds: 60, retryBaseSeconds: 60, workerId: "w-import" });
+const deps = () => ({ prisma, provider: noProvider, pollMs: 50, lockSeconds: 60, retryBaseSeconds: 60, workerId: "w-import", auditFetcher: noFetch });
 
 function row(line: number, fields: Partial<ImportInputRow> & { name: string }): ImportInputRow {
   return {

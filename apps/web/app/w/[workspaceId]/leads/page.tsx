@@ -1,9 +1,11 @@
 import { leadSchema, pageSchema } from "@prospect-ai/contracts";
-import { NICHES, NICHE_CODES, canImportData } from "@prospect-ai/domain";
+import { randomUUID } from "node:crypto";
+import { NICHES, NICHE_CODES, canImportData, canWrite } from "@prospect-ai/domain";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, buttonStyles, inputStyles } from "@/components/ui";
 import { loadWorkspace } from "@/lib/workspace";
+import { AuditPendingButton } from "./audit-buttons";
 
 export const metadata: Metadata = { title: "Leads" };
 
@@ -42,7 +44,8 @@ export default async function LeadsPage({
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-bold">Leads</h1>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-start gap-2">
+          {canWrite(workspace.role) ? <AuditPendingButton workspaceId={workspace.id} idempotencyKey={randomUUID()} /> : null}
           <Link href={`${base}/duplicates`} className={buttonStyles.secondary}>
             Possíveis duplicatas
           </Link>
@@ -111,7 +114,11 @@ export default async function LeadsPage({
             <tbody>
               {result.data.items.map((lead) => (
                 <tr key={lead.id} className="border-b border-border last:border-b-0">
-                  <td className="px-4 py-3 font-medium">{lead.name}</td>
+                  <td className="px-4 py-3 font-medium">
+                    <Link href={`${base}/${lead.id}`} className="underline">
+                      {lead.name}
+                    </Link>
+                  </td>
                   <td className="px-4 py-3">{lead.niche ? NICHES[lead.niche].label : "—"}</td>
                   <td className="px-4 py-3">{lead.municipality ? `${lead.municipality.name}/${lead.municipality.uf}` : "—"}</td>
                   <td className="px-4 py-3">{lead.domain ?? "—"}</td>

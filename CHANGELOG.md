@@ -1,5 +1,15 @@
 # Changelog
 
+## Não lançado — E05 auditoria isolada de sites
+- ADR-008: isolamento da auditoria. Cliente HTTP resistente a SSRF (`safeFetch`): só HTTP(S) nas portas 80/443, sem credenciais na URL, todos os IPs do nome validados e conexão fixada no IP validado (sem DNS rebinding), redirecionamentos manuais revalidados (máx. 5), bloqueio de faixas não públicas IPv4/IPv6 (inclui metadados, CGNAT, IPv4 mapeado, NAT64, 6to4, Teredo), 15 s, 2 MB, só HTML/texto. Isolamento de rede do worker vira pré-requisito de produção.
+- Sinais (método `audit-http-v1`, página inicial + robots.txt): site acessível, HTTPS válido, HTTP→HTTPS, viewport, título, meta description, canonical, noindex (meta/header) e robots.txt bloqueando tudo. Falhas de rede/DNS/bloqueio geram INCONCLUSIVE, nunca "ausência".
+- Evidências gravadas como DETECTED (revisão humana no E06), validade de 30 dias, com URL, valor observado, método, data e job; histórico preservado.
+- Job `AUDIT` na fila do ADR-007: individual (detalhe do lead) ou em lote (até 200 leads com site não auditados nos últimos 7 dias); um site por vez com intervalo; User-Agent identificável.
+- Web: página de detalhe do lead (dados, fontes, evidências por sinal com leitura "sem problema / ponto de atenção / inconclusivo"), botão de auditoria em lote em Leads e resumo da auditoria na página do job.
+- Teste real (autorizado) em example.com: 9 sinais em 285 ms (HTTPS válido, sem redirecionamento HTTP→HTTPS, sem meta description e canonical).
+- Testes: 290 no total (domínio 43, banco 24, contratos 7, provedores 95, API 63, web 38, worker 20).
+- Fora do escopo (E05b): Lighthouse/performance e teste visual de layout com navegador em ambiente isolado.
+
 ## Não lançado — E04b importação de CSV e revisão de duplicatas
 - Importação de CSV (OWNER/ADMIN): até 5 MB e 10.000 linhas, UTF-8 ou Windows-1252, separador ; ou , detectado; colunas do modelo (nome obrigatória) e demais ignoradas e não guardadas; declaração de origem e autorização obrigatória; validação de CNPJ, site, telefone, e-mail, CEP, UF e cidade contra o IBGE.
 - Proteção contra CSV injection: células com fórmula são rejeitadas; o relatório de rejeitadas neutraliza valores perigosos ao abrir no Excel.

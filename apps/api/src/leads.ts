@@ -5,6 +5,7 @@ import {
   createLeadBodySchema,
   leadListQuerySchema,
   type Lead,
+  type LeadDetail,
   type Page,
 } from "@prospect-ai/contracts";
 import { withUserContext, type PrismaClient } from "@prospect-ai/db";
@@ -14,7 +15,9 @@ import {
   normalizeCompanyName,
   normalizeEmail,
   normalizeWebsite,
+  type EvidenceStatus,
   type NicheCode,
+  type SignalCode,
 } from "@prospect-ai/domain";
 import { getUserId } from "./auth.js";
 import { HttpError } from "./http-error.js";
@@ -23,6 +26,7 @@ import { requireActorRole } from "./tenant.js";
 import { parseInput } from "./validation.js";
 
 const workspaceParamsSchema = z.object({ workspaceId: z.uuid() });
+const leadParamsSchema = z.object({ workspaceId: z.uuid(), leadId: z.uuid() });
 
 export const LEAD_SELECT = {
   id: true,
@@ -109,6 +113,51 @@ export function createLeadsRouter(prisma: PrismaClient): Router {
 
     const page = toPage(rows, query.limit, (row) => row.id);
     const body: Page<Lead> = { items: page.items.map(toLead), nextCursor: page.nextCursor };
+    res.json(body);
+  });
+
+  /** Detalhe do lead com a evidência mais recente de cada sinal. */
+  router.get("/leads/:leadId", async (req, res) => {
+    const userId = getUserId(res);
+    const { workspaceId, leadId } = parseInput(leadParamsSchema, req.params);
+
+    const data = await withUserContext(prisma, userId, async (tx) => {
+      await requireActorRole(tx, workspaceId, userId);
+      const lead = await tx.lead.findFirst({ where: { id: leadId, organizationId: workspaceId }, select: LEAD_SELECT });
+      if (!lead) return null;
+      const evidences = await tx.evidence.findMany({
+        where: { organizationId: workspaceId, leadId },
+        orderBy: [{ observedAt: "desc" }, { id: "desc" }],
+        take: 500,
+        select: {
+          id: true,
+          signalCode: true,
+          sourceUrl: true,
+          observedValue: true,
+          status: true,
+          methodologyVersion: true,
+          observedAt: true,
+          expiresAt: true,
+          jobId: true,
+        },
+      });
+      return { lead, evidences };
+    });
+    if (!data) throw new HttpError("NOT_FOUND", "Lead não encontrado");
+
+    const latest = new Map<string, (typeof data.evidences)[number]>();
+    for (const evidence of data.evidences) if (!latest.has(evidence.signalCode)) latest.set(evidence.signalCode, evidence);
+    const body: LeadDetail = {
+      ...toLead(data.lead),
+      lastAuditAt: data.evidences[0]?.observedAt.toISOString() ?? null,
+      evidences: [...latest.values()].map((e) => ({
+        ...e,
+        signalCode: e.signalCode as SignalCode,
+        status: e.status as EvidenceStatus,
+        observedAt: e.observedAt.toISOString(),
+        expiresAt: e.expiresAt?.toISOString() ?? null,
+      })),
+    };
     res.json(body);
   });
 

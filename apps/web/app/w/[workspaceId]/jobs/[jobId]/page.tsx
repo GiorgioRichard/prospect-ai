@@ -9,7 +9,7 @@ import { JOB_STATUS_LABELS, isActiveJob, percent } from "@/lib/jobs";
 import { loadWorkspace } from "@/lib/workspace";
 import { AutoRefresh, CancelJobForm } from "./job-live";
 
-export const metadata: Metadata = { title: "Acompanhamento de busca ou importação" };
+export const metadata: Metadata = { title: "Acompanhamento de job" };
 
 export default async function JobPage({ params }: { params: Promise<{ workspaceId: string; jobId: string }> }) {
   const { workspaceId, jobId } = await params;
@@ -25,6 +25,7 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
   const base = `/w/${workspace.id}`;
 
   const isImport = job.type === "CSV_IMPORT";
+  const isAudit = job.type === "AUDIT";
 
   // Nomes das cidades para a tabela de cobertura (só buscas).
   const cityIds = job.type === "OSM_SEARCH" ? job.payload.municipalityIds.slice(0, 100) : [];
@@ -33,17 +34,17 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
     : null;
   const names = new Map(lookup?.ok ? lookup.data.items.map((m) => [m.id, `${m.name}/${m.uf}`] as const) : []);
   const cityName = (id: number) => names.get(id) ?? `IBGE ${id}`;
-  const unit = isImport ? "linhas válidas" : "combinações de cidade e nicho";
+  const unit = isImport ? "linhas válidas" : isAudit ? "sites" : "combinações de cidade e nicho";
   const progressText =
     job.progress.total > 0 ? `${job.progress.processed} de ${job.progress.total} ${unit}` : "Aguardando";
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
       <AutoRefresh active={active} />
-      <Link href={isImport ? `${base}/leads` : `${base}/search`} className="text-sm text-primary underline">
-        {isImport ? "← Leads" : "← Buscar empresas"}
+      <Link href={isImport || isAudit ? `${base}/leads` : `${base}/search`} className="text-sm text-primary underline">
+        {isImport || isAudit ? "← Leads" : "← Buscar empresas"}
       </Link>
-      <h1 className="text-2xl font-bold">{isImport ? "Importação de CSV" : "Busca de empresas"}</h1>
+      <h1 className="text-2xl font-bold">{isImport ? "Importação de CSV" : isAudit ? "Auditoria de sites" : "Busca de empresas"}</h1>
 
       <Card>
         <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
@@ -58,11 +59,24 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
               max={Math.max(job.progress.total, 1)}
               value={job.progress.processed}
               className="mr-2 align-middle"
-              aria-label={isImport ? "Progresso da importação" : "Progresso da busca"}
+              aria-label={isImport ? "Progresso da importação" : isAudit ? "Progresso da auditoria" : "Progresso da busca"}
             />
             {progressText}
           </dd>
-          {job.type === "OSM_SEARCH" ? (
+          {job.type === "AUDIT" ? (
+            <>
+              <dt className="text-muted">Leads</dt>
+              <dd>
+                {job.payload.leadIds.length === 1 ? (
+                  <Link href={`${base}/leads/${job.payload.leadIds[0]}`} className="text-primary underline">
+                    Ver lead auditado
+                  </Link>
+                ) : (
+                  `${job.payload.leadIds.length} leads`
+                )}
+              </dd>
+            </>
+          ) : job.type === "OSM_SEARCH" ? (
             <>
               <dt className="text-muted">Nichos</dt>
               <dd>{job.payload.niches.map((n) => NICHES[n].label).join(", ")}</dd>
@@ -100,7 +114,20 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
         ) : null}
       </Card>
 
-      {job.result ? (
+      {job.type === "AUDIT" && job.result ? (
+        <Card>
+          <h2 className="text-lg font-medium">Resultado</h2>
+          <p className="mt-2 text-sm">
+            {job.result.audited} sites auditados · {job.result.inconclusive} inconclusivos (não responderam ou bloqueados) ·{" "}
+            {job.result.skippedNoWebsite} sem site · {job.result.evidences} evidências registradas
+          </p>
+          <p className="mt-2 text-sm text-muted">
+            As evidências entram como “detectado” e passam por revisão humana antes de uso comercial.
+          </p>
+        </Card>
+      ) : null}
+
+      {job.type !== "AUDIT" && job.result ? (
         <Card>
           <h2 className="text-lg font-medium">Resultado</h2>
           <p className="mt-2 text-sm">
@@ -156,7 +183,7 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
         </Card>
       ) : null}
 
-      {isImport ? null : (
+      {job.type !== "OSM_SEARCH" ? null : (
         <p className="text-xs text-muted">Dados de empresas © colaboradores do OpenStreetMap (ODbL).</p>
       )}
     </div>

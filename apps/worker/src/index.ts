@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { createPrismaClient } from "@prospect-ai/db";
-import { createOverpassClient } from "@prospect-ai/providers";
+import { createOverpassClient, safeFetch } from "@prospect-ai/providers";
 import { loadWorkerConfig } from "./config.js";
 import { startWorker } from "./worker.js";
 
@@ -18,6 +18,8 @@ const worker = startWorker({
   pollMs: config.WORKER_POLL_MS,
   lockSeconds: config.WORKER_LOCK_SECONDS,
   retryBaseSeconds: config.WORKER_RETRY_BASE_SECONDS,
+  auditFetcher: (url) => safeFetch(url, { userAgent: config.AUDIT_USER_AGENT }),
+  auditDelayMs: config.AUDIT_DELAY_MS,
 });
 
 async function shutdown(signal: string): Promise<void> {

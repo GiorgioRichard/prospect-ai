@@ -31,3 +31,15 @@ export {
   type CsvParseResult,
   type CsvRejectedRow,
 } from "./csv/import.js";
+export { isPublicAddress } from "./net/ip-guard.js";
+export {
+  SafeFetchError,
+  parseTarget,
+  safeFetch,
+  type SafeFetchErrorKind,
+  type SafeFetchHop,
+  type SafeFetchOptions,
+  type SafeFetchResult,
+} from "./net/safe-fetch.js";
+export { extractHeadSignals, robotsBlocksAll, type HeadSignals } from "./audit/html.js";
+export { auditSite, type EvidenceDraft, type Fetcher } from "./audit/site-audit.js";

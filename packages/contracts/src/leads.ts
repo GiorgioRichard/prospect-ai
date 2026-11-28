@@ -1,3 +1,4 @@
+import { EVIDENCE_STATUSES, SIGNAL_CODES } from "@prospect-ai/domain";
 import { z } from "zod";
 import { municipalityIdSchema, municipalitySchema, nicheCodeSchema } from "./profiles.js";
 
@@ -61,3 +62,23 @@ export const duplicateCandidateSchema = z.object({
   existingLead: leadSchema,
 });
 export type DuplicateCandidate = z.infer<typeof duplicateCandidateSchema>;
+
+export const evidenceSchema = z.object({
+  id: z.uuid(),
+  signalCode: z.enum(SIGNAL_CODES),
+  sourceUrl: z.string().nullable(),
+  observedValue: z.unknown(),
+  status: z.enum(EVIDENCE_STATUSES),
+  methodologyVersion: z.string(),
+  observedAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime().nullable(),
+  jobId: z.uuid().nullable(),
+});
+export type Evidence = z.infer<typeof evidenceSchema>;
+
+/** Lead com as evidências mais recentes de cada sinal. */
+export const leadDetailSchema = leadSchema.extend({
+  evidences: z.array(evidenceSchema),
+  lastAuditAt: z.iso.datetime().nullable(),
+});
+export type LeadDetail = z.infer<typeof leadDetailSchema>;

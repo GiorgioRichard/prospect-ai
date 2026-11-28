@@ -206,8 +206,11 @@ model Evidence {
   expiresAt          DateTime?
   verifiedBy         String?   @db.Uuid
   verifiedAt         DateTime?
+  /// Job de auditoria que gerou a evidência (quando automática).
+  jobId              String?   @db.Uuid
 
   @@index([organizationId, leadId, status])
+  @@index([organizationId, leadId, signalCode, observedAt])
 }
 
 model LeadEvent {

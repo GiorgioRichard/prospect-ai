@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Prospect AI API
-  version: 0.5.0
+  version: 0.6.0
   description: >
-    Contratos v1 implementados até o E04b (importação de CSV e revisão de duplicatas). Fonte de verdade dos
+    Contratos v1 implementados até o E05 (auditoria isolada de sites). Fonte de verdade dos
     schemas: packages/contracts (Zod). Regras gerais em docs/API.md.
 servers:
   - url: http://localhost:4000
@@ -297,6 +297,87 @@ paths:
             text/csv: { schema: { type: string } }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/leads/{leadId}:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: Detalhe do lead com a evidência mais recente de cada sinal
+      responses:
+        "200":
+          description: Lead e evidências
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Lead"
+                  - type: object
+                    required: [evidences, lastAuditAt]
+                    properties:
+                      lastAuditAt: { type: [string, "null"], format: date-time }
+                      evidences:
+                        type: array
+                        items:
+                          type: object
+                          required: [id, signalCode, sourceUrl, observedValue, status, methodologyVersion, observedAt, expiresAt, jobId]
+                          properties:
+                            id: { type: string, format: uuid }
+                            signalCode:
+                              type: string
+                              enum: [SITE_REACHABLE, HTTPS_VALID, HTTP_TO_HTTPS_REDIRECT, MOBILE_VIEWPORT, SEO_TITLE, SEO_META_DESCRIPTION, SEO_CANONICAL, SEO_NOINDEX, SEO_ROBOTS_BLOCKS_ALL]
+                            sourceUrl: { type: [string, "null"] }
+                            observedValue: { description: Valor observado (varia por sinal) }
+                            status: { type: string, enum: [DETECTED, PENDING_REVIEW, AUTO_VERIFIED, HUMAN_VERIFIED, REJECTED, EXPIRED, RESOLVED, INCONCLUSIVE] }
+                            methodologyVersion: { type: string, example: audit-http-v1 }
+                            observedAt: { type: string, format: date-time }
+                            expiresAt: { type: [string, "null"], format: date-time }
+                            jobId: { type: [string, "null"], format: uuid }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/leads/{leadId}/audits:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Audita o site do lead (OWNER/ADMIN/MEMBER); job AUDIT no worker isolado (ADR-008)
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 8, maxLength: 100 } }
+      responses:
+        "202":
+          description: Job de auditoria na fila
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error", description: Lead sem site ou chave ausente }
+  /v1/workspaces/{workspaceId}/audits:
+    parameters: [{ $ref: "#/components/parameters/workspaceId" }]
+    post:
+      summary: Audita em lote leads com site não auditados nos últimos 7 dias (até 200)
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 8, maxLength: 100 } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties: { limit: { type: integer, minimum: 1, maximum: 200, default: 200 } }
+      responses:
+        "202":
+          description: Job de auditoria na fila
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error", description: Nenhum lead pendente }
   /v1/workspaces/{workspaceId}/duplicates:
     parameters: [{ $ref: "#/components/parameters/workspaceId" }]
     get:
@@ -589,7 +670,7 @@ components:
       required: [id, type, status, payload, progress, result, errors, attempts, cancelRequested, createdAt, startedAt, finishedAt]
       properties:
         id: { type: string, format: uuid }
-        type: { type: string, enum: [OSM_SEARCH, CSV_IMPORT], description: "CSV_IMPORT: payload é o resumo da importação (arquivo, origem declarada, contagens, colunas ignoradas)" }
+        type: { type: string, enum: [OSM_SEARCH, CSV_IMPORT, AUDIT], description: "CSV_IMPORT: payload é o resumo da importação. AUDIT: payload { leadIds } e result { audited, inconclusive, skippedNoWebsite, evidences }" }
         status: { type: string, enum: [QUEUED, RUNNING, SUCCEEDED, PARTIAL, FAILED, CANCELED] }
         payload:
           type: object

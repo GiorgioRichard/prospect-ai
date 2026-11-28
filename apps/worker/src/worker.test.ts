@@ -10,6 +10,7 @@ import { ProviderError, toBusinessCandidate, type BusinessCandidate, type Busine
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { claimJob } from "./queue.js";
+const noFetch = () => Promise.reject(new Error("sem rede nos testes"));
 import { processNextJob, type WorkerDeps } from "./worker.js";
 
 const CAMPINAS = 3509502;
@@ -70,7 +71,7 @@ async function getJob(id: string) {
 const leadCount = () => withUserContext(prisma, userId, (tx) => tx.lead.count());
 
 function deps(provider: BusinessProvider): WorkerDeps & { workerId: string } {
-  return { prisma, provider, pollMs: 50, lockSeconds: 60, retryBaseSeconds: 60, workerId: "worker-teste" };
+  return { prisma, provider, pollMs: 50, lockSeconds: 60, retryBaseSeconds: 60, workerId: "worker-teste", auditFetcher: noFetch };
 }
 
 beforeAll(async () => {
@@ -113,7 +114,7 @@ describe("worker de busca OSM", () => {
     expect(job.status).toBe("SUCCEEDED");
     expect(job.progress).toEqual({ total: 2, processed: 2 });
     expect(job.result).toMatchObject({ created: 3, updated: 0, merged: 0, duplicateCandidates: 0 });
-    expect(job.result?.coverage).toContainEqual({
+    expect(job.result && "coverage" in job.result ? job.result.coverage : []).toContainEqual({
       municipalityId: CAMPINAS,
       niche: "DENTISTRY",
       found: 2,
