@@ -3,6 +3,8 @@ import type { Request } from "express";
 import { Router } from "express";
 import { z } from "zod";
 import {
+  auditJobPayloadSchema,
+  auditJobResultSchema,
   createSearchJobBodySchema,
   idempotencyKeySchema,
   importJobPayloadSchema,
@@ -46,19 +48,30 @@ interface JobRow {
 
 export function toJob(row: JobRow): Job {
   const progress = z.object({ total: z.number(), processed: z.number() }).safeParse(row.progress);
-  const result = jobResultSchema.safeParse(row.result);
   const errors = z.array(jobErrorSchema).safeParse(row.errors);
+  const leadResult = () => {
+    const r = jobResultSchema.safeParse(row.result);
+    return r.success ? r.data : null;
+  };
   // O "input" (linhas do CSV) e o "report" nunca são devolvidos aqui.
   const typed =
     row.type === "CSV_IMPORT"
-      ? { type: "CSV_IMPORT" as const, payload: importJobPayloadSchema.parse(row.payload) }
-      : { type: "OSM_SEARCH" as const, payload: createSearchJobBodySchema.parse(row.payload) };
+      ? { type: "CSV_IMPORT" as const, payload: importJobPayloadSchema.parse(row.payload), result: leadResult() }
+      : row.type === "AUDIT"
+        ? {
+            type: "AUDIT" as const,
+            payload: auditJobPayloadSchema.parse(row.payload),
+            result: (() => {
+              const r = auditJobResultSchema.safeParse(row.result);
+              return r.success ? r.data : null;
+            })(),
+          }
+        : { type: "OSM_SEARCH" as const, payload: createSearchJobBodySchema.parse(row.payload), result: leadResult() };
   return {
     id: row.id,
     ...typed,
     status: row.status as Job["status"],
     progress: progress.success ? progress.data : { total: 0, processed: 0 },
-    result: result.success ? result.data : null,
     errors: errors.success ? errors.data : [],
     attempts: row.attempts,
     cancelRequested: row.cancelRequested,
@@ -78,7 +91,37 @@ function payloadHash(body: CreateSearchJobBody): string {
   return createHash("sha256").update(JSON.stringify(canonical)).digest("hex");
 }
 
-function readIdempotencyKey(req: Request): string {
+/**
+ * Cria um job com idempotência (mesma chave + mesmo hash devolve o existente; outro hash, 409)
+ * e respeitando 1 job ativo por workspace (índice único parcial).
+ */
+export async function createJobIdempotent(
+  prisma: PrismaClient,
+  userId: string,
+  key: { organizationId: string; type: string; idempotencyKey: string },
+  hash: string,
+  build: (tx: TenantTx) => Promise<{ payload: object; input?: object }>,
+) {
+  const findExisting = (tx: TenantTx) => tx.job.findUnique({ where: { organizationId_type_idempotencyKey: key } });
+  const outcome = await withUserContext(prisma, userId, async (tx) => {
+    const existing = await findExisting(tx);
+    if (existing) return { job: existing, created: false };
+    const data = await build(tx);
+    const job = await tx.job.create({ data: { ...key, payloadHash: hash, ...data, createdBy: userId } });
+    return { job, created: true };
+  }).catch(async (err: unknown) => {
+    if (!isUniqueViolation(err)) throw err;
+    const raced = await withUserContext(prisma, userId, findExisting);
+    if (raced) return { job: raced, created: false };
+    throw new HttpError("CONFLICT", "Já existe uma busca, importação ou auditoria em andamento neste workspace. Aguarde ou cancele-a.");
+  });
+  if (!outcome.created && outcome.job.payloadHash !== hash) {
+    throw new HttpError("CONFLICT", "Idempotency-Key já usada com outros parâmetros");
+  }
+  return outcome.job;
+}
+
+export function readIdempotencyKey(req: Request): string {
   const parsed = idempotencyKeySchema.safeParse(req.header("Idempotency-Key"));
   if (!parsed.success) {
     throw new HttpError("INVALID_INPUT", "Cabeçalho Idempotency-Key obrigatório (8 a 100 caracteres: letras, números, - ou _)");

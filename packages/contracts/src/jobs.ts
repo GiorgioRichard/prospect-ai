@@ -8,7 +8,7 @@ export const jobStatusSchema = z.enum(["QUEUED", "RUNNING", "SUCCEEDED", "PARTIA
 export type JobStatus = z.infer<typeof jobStatusSchema>;
 export const ACTIVE_JOB_STATUSES: readonly JobStatus[] = ["QUEUED", "RUNNING"];
 
-export const jobTypeSchema = z.enum(["OSM_SEARCH", "CSV_IMPORT"]);
+export const jobTypeSchema = z.enum(["OSM_SEARCH", "CSV_IMPORT", "AUDIT"]);
 export type JobType = z.infer<typeof jobTypeSchema>;
 
 /** Header Idempotency-Key (docs/API.md): obrigatório na criação de jobs. */
@@ -90,11 +90,31 @@ export const importInputRowSchema = z.object({
 });
 export type ImportInputRow = z.infer<typeof importInputRowSchema>;
 
+export const AUDIT_LIMITS = { maxLeadsPerJob: 200, skipIfAuditedWithinDays: 7 } as const;
+
+/** Auditoria de sites (E05): leads escolhidos na criação do job. */
+export const auditJobPayloadSchema = z.object({
+  leadIds: z.array(z.uuid()).min(1).max(AUDIT_LIMITS.maxLeadsPerJob),
+});
+export type AuditJobPayload = z.infer<typeof auditJobPayloadSchema>;
+
+export const auditJobResultSchema = z.object({
+  audited: z.number().int().min(0),
+  inconclusive: z.number().int().min(0),
+  skippedNoWebsite: z.number().int().min(0),
+  evidences: z.number().int().min(0),
+});
+export type AuditJobResult = z.infer<typeof auditJobResultSchema>;
+
+export const bulkAuditBodySchema = z.strictObject({
+  limit: z.number().int().min(1).max(AUDIT_LIMITS.maxLeadsPerJob).default(AUDIT_LIMITS.maxLeadsPerJob),
+});
+export type BulkAuditBody = z.infer<typeof bulkAuditBodySchema>;
+
 const jobBaseShape = {
   id: z.uuid(),
   status: jobStatusSchema,
   progress: z.object({ total: z.number().int().min(0), processed: z.number().int().min(0) }),
-  result: jobResultSchema.nullable(),
   errors: z.array(jobErrorSchema),
   attempts: z.number().int().min(0),
   cancelRequested: z.boolean(),
@@ -104,7 +124,18 @@ const jobBaseShape = {
 };
 
 export const jobSchema = z.discriminatedUnion("type", [
-  z.object({ ...jobBaseShape, type: z.literal("OSM_SEARCH"), payload: createSearchJobBodySchema }),
-  z.object({ ...jobBaseShape, type: z.literal("CSV_IMPORT"), payload: importJobPayloadSchema }),
+  z.object({
+    ...jobBaseShape,
+    type: z.literal("OSM_SEARCH"),
+    payload: createSearchJobBodySchema,
+    result: jobResultSchema.nullable(),
+  }),
+  z.object({
+    ...jobBaseShape,
+    type: z.literal("CSV_IMPORT"),
+    payload: importJobPayloadSchema,
+    result: jobResultSchema.nullable(),
+  }),
+  z.object({ ...jobBaseShape, type: z.literal("AUDIT"), payload: auditJobPayloadSchema, result: auditJobResultSchema.nullable() }),
 ]);
 export type Job = z.infer<typeof jobSchema>;

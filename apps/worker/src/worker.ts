@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { PrismaClient } from "@prospect-ai/db";
-import type { BusinessProvider } from "@prospect-ai/providers";
+import type { BusinessProvider, Fetcher } from "@prospect-ai/providers";
+import { runAuditJob } from "./audit-job.js";
 import { runImportJob } from "./import-job.js";
 import { claimJob, completeJob } from "./queue.js";
 import { runSearchJob, type SearchJobOutcome } from "./search-job.js";
@@ -13,6 +14,9 @@ export interface WorkerDeps {
   readonly retryBaseSeconds: number;
   readonly log?: (message: string) => void;
   readonly workerId?: string;
+  /** Cliente HTTP seguro da auditoria (ADR-008). */
+  readonly auditFetcher: Fetcher;
+  readonly auditDelayMs?: number;
 }
 
 export interface WorkerHandle {
@@ -26,6 +30,7 @@ export async function processNextJob(deps: WorkerDeps & { workerId: string }): P
   if (!job) return null;
   if (job.type === "OSM_SEARCH") return runSearchJob(job, { ...deps, worker: deps.workerId });
   if (job.type === "CSV_IMPORT") return runImportJob(job, { ...deps, worker: deps.workerId });
+  if (job.type === "AUDIT") return runAuditJob(job, { ...deps, worker: deps.workerId });
   await completeJob(deps.prisma, job.id, deps.workerId, "FAILED", null, [
     { scope: "job", message: `Tipo de job desconhecido: ${job.type}` },
   ]);

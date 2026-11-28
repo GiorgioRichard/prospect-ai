@@ -4,7 +4,7 @@ import { NICHES, canWrite } from "@prospect-ai/domain";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card } from "@/components/ui";
-import { JOB_STATUS_LABELS } from "@/lib/jobs";
+import { JOB_STATUS_LABELS, JOB_TYPE_LABELS, jobSummary } from "@/lib/jobs";
 import { listProfiles } from "@/lib/profiles";
 import { loadWorkspace } from "@/lib/workspace";
 import { SearchForm } from "./search-form";
@@ -53,7 +53,7 @@ export default async function SearchPage({ params }: { params: Promise<{ workspa
       </Card>
 
       <Card className="p-0">
-        <h2 className="px-6 pt-6 text-lg font-medium">Buscas recentes</h2>
+        <h2 className="px-6 pt-6 text-lg font-medium">Buscas, importações e auditorias recentes</h2>
         {jobs.ok && jobs.data.items.length > 0 ? (
           <ul className="divide-y divide-border">
             {jobs.data.items.map((job) => (
@@ -61,10 +61,10 @@ export default async function SearchPage({ params }: { params: Promise<{ workspa
                 <Link href={`${base}/jobs/${job.id}`} className="text-primary underline">
                   {dateFormat.format(new Date(job.createdAt))}
                 </Link>
-                <span>{JOB_STATUS_LABELS[job.status]}</span>
-                <span className="text-muted">
-                  {job.result ? `${job.result.created} novos · ${job.result.updated + job.result.merged} atualizados` : "—"}
+                <span>
+                  {JOB_TYPE_LABELS[job.type]} · {JOB_STATUS_LABELS[job.status]}
                 </span>
+                <span className="text-muted">{jobSummary(job)}</span>
               </li>
             ))}
           </ul>

@@ -41,3 +41,14 @@ export {
   type RoleChange,
   type WorkspaceRole,
 } from "./rbac.js";
+export {
+  AUDIT_METHODOLOGY_VERSION,
+  EVIDENCE_STATUSES,
+  SIGNAL_CODES,
+  SIGNAL_LABELS,
+  STRUCTURAL_SIGNAL_TTL_DAYS,
+  readSignal,
+  type EvidenceStatus,
+  type SignalCode,
+  type SignalReading,
+} from "./signals.js";
