@@ -1,0 +1,69 @@
+import { apiErrorSchema, type ApiError } from "@prospect-ai/contracts";
+import type { z } from "zod";
+
+export type ApiResult<T> =
+  | { readonly ok: true; readonly data: T }
+  | { readonly ok: false; readonly status: number; readonly error: ApiError };
+
+export interface ApiClientOptions {
+  readonly baseUrl: string;
+  readonly accessToken: string;
+  readonly fetchImpl?: typeof fetch;
+  readonly timeoutMs?: number;
+}
+
+type Method = "GET" | "POST" | "PATCH" | "DELETE";
+
+function localError(status: number, code: ApiError["code"], message: string): ApiResult<never> {
+  return { ok: false, status, error: { code, message, requestId: crypto.randomUUID() } };
+}
+
+/**
+ * Cliente da API Express usado apenas no servidor do Next.
+ * Repassa o JWT do usuário; a API valida o token de forma independente.
+ */
+export function createApiClient(options: ApiClientOptions) {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const timeoutMs = options.timeoutMs ?? 10_000;
+
+  async function request<T>(method: Method, path: string, schema: z.ZodType<T> | null, body?: unknown) {
+    let res: Response;
+    try {
+      res = await fetchImpl(new URL(path, options.baseUrl), {
+        method,
+        headers: {
+          Accept: "application/json",
+          Authorization: `Bearer ${options.accessToken}`,
+          ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch {
+      return localError(503, "PROVIDER_UNAVAILABLE", "Serviço indisponível. Tente novamente em instantes.");
+    }
+
+    if (!res.ok) {
+      const parsed = apiErrorSchema.safeParse(await res.json().catch(() => null));
+      return parsed.success
+        ? ({ ok: false, status: res.status, error: parsed.data } as const)
+        : localError(res.status, "INTERNAL", "Resposta inesperada do servidor.");
+    }
+
+    if (schema === null) return { ok: true, data: null } as ApiResult<T>;
+    const parsed = schema.safeParse(await res.json().catch(() => undefined));
+    return parsed.success
+      ? ({ ok: true, data: parsed.data } as const)
+      : localError(502, "INTERNAL", "Resposta inesperada do servidor.");
+  }
+
+  return {
+    get: <T>(path: string, schema: z.ZodType<T>) => request("GET", path, schema),
+    post: <T>(path: string, schema: z.ZodType<T>, body: unknown) => request("POST", path, schema, body),
+    patch: <T>(path: string, schema: z.ZodType<T>, body: unknown) => request("PATCH", path, schema, body),
+    delete: (path: string) => request<null>("DELETE", path, null),
+  };
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>;
