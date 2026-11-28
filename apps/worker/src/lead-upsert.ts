@@ -39,7 +39,7 @@ const LEAD_FIELDS_SELECT = Object.fromEntries([["id", true], ...FILLABLE.map((f)
 /**
  * Deduplicação (docs/DATA-SOURCES.md):
  * 1. mesma fonte + ID externo => atualiza (repetir a busca não duplica);
- * 2. mesmo domínio na mesma cidade, ou mesmo telefone => junta ao lead existente;
+ * 2. mesmo CNPJ válido, mesmo domínio na mesma cidade, ou mesmo telefone => junta ao lead existente;
  * 3. mesmo nome normalizado na mesma cidade sem outro vínculo => cria o lead e registra candidata a duplicata.
  */
 export async function upsertCandidate(
@@ -75,6 +75,13 @@ export async function upsertCandidate(
   }
 
   const strongMatch =
+    (candidate.cnpj
+      ? await tx.lead.findFirst({
+          where: { organizationId, cnpj: candidate.cnpj },
+          select: LEAD_FIELDS_SELECT,
+          orderBy: { createdAt: "asc" },
+        })
+      : null) ??
     (candidate.domain
       ? await tx.lead.findFirst({
           where: { organizationId, domain: candidate.domain, municipalityId: candidate.municipalityId },
@@ -105,11 +112,14 @@ export async function upsertCandidate(
     return "merged";
   }
 
-  const nameMatch = await tx.lead.findFirst({
-    where: { organizationId, nameNormalized: candidate.nameNormalized, municipalityId: candidate.municipalityId },
-    select: { id: true },
-    orderBy: { createdAt: "asc" },
-  });
+  const nameMatch =
+    candidate.municipalityId === null
+      ? null
+      : await tx.lead.findFirst({
+          where: { organizationId, nameNormalized: candidate.nameNormalized, municipalityId: candidate.municipalityId },
+          select: { id: true },
+          orderBy: { createdAt: "asc" },
+        });
 
   const created = await tx.lead.create({
     data: {

@@ -151,6 +151,10 @@ model Job {
   idempotencyKey  String
   payloadHash     String       @db.Char(64)
   payload         Json
+  /// Dados de entrada grandes (ex.: linhas do CSV); não são devolvidos pela API.
+  input           Json?
+  /// Relatório de linhas rejeitadas (CSV_IMPORT).
+  report          Json?
   progress        Json         @default("{\"total\": 0, \"processed\": 0}")
   result          Json?
   errors          Json         @default("[]")

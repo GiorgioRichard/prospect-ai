@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { PrismaClient } from "@prospect-ai/db";
 import type { BusinessProvider } from "@prospect-ai/providers";
+import { runImportJob } from "./import-job.js";
 import { claimJob, completeJob } from "./queue.js";
 import { runSearchJob, type SearchJobOutcome } from "./search-job.js";
 
@@ -23,13 +24,12 @@ export interface WorkerHandle {
 export async function processNextJob(deps: WorkerDeps & { workerId: string }): Promise<SearchJobOutcome | null> {
   const job = await claimJob(deps.prisma, deps.workerId, deps.lockSeconds);
   if (!job) return null;
-  if (job.type !== "OSM_SEARCH") {
-    await completeJob(deps.prisma, job.id, deps.workerId, "FAILED", null, [
-      { scope: "job", message: `Tipo de job desconhecido: ${job.type}` },
-    ]);
-    return "FAILED";
-  }
-  return runSearchJob(job, { ...deps, worker: deps.workerId });
+  if (job.type === "OSM_SEARCH") return runSearchJob(job, { ...deps, worker: deps.workerId });
+  if (job.type === "CSV_IMPORT") return runImportJob(job, { ...deps, worker: deps.workerId });
+  await completeJob(deps.prisma, job.id, deps.workerId, "FAILED", null, [
+    { scope: "job", message: `Tipo de job desconhecido: ${job.type}` },
+  ]);
+  return "FAILED";
 }
 
 /** Laço do worker: processa enquanto houver jobs; quando vazio, espera `pollMs`. */

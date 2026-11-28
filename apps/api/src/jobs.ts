@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   createSearchJobBodySchema,
   idempotencyKeySchema,
+  importJobPayloadSchema,
   jobErrorSchema,
   jobResultSchema,
   type CreateSearchJobBody,
@@ -47,11 +48,15 @@ export function toJob(row: JobRow): Job {
   const progress = z.object({ total: z.number(), processed: z.number() }).safeParse(row.progress);
   const result = jobResultSchema.safeParse(row.result);
   const errors = z.array(jobErrorSchema).safeParse(row.errors);
+  // O "input" (linhas do CSV) e o "report" nunca são devolvidos aqui.
+  const typed =
+    row.type === "CSV_IMPORT"
+      ? { type: "CSV_IMPORT" as const, payload: importJobPayloadSchema.parse(row.payload) }
+      : { type: "OSM_SEARCH" as const, payload: createSearchJobBodySchema.parse(row.payload) };
   return {
     id: row.id,
-    type: "OSM_SEARCH",
+    ...typed,
     status: row.status as Job["status"],
-    payload: createSearchJobBodySchema.parse(row.payload),
     progress: progress.success ? progress.data : { total: 0, processed: 0 },
     result: result.success ? result.data : null,
     errors: errors.success ? errors.data : [],

@@ -8,6 +8,7 @@ export interface ClaimedJob {
   readonly createdBy: string;
   readonly type: string;
   readonly payload: unknown;
+  readonly input: unknown;
   readonly attempts: number;
 }
 
@@ -17,6 +18,7 @@ interface ClaimRow {
   created_by: string;
   job_type: string;
   payload: unknown;
+  input: unknown;
   attempts: number;
 }
 
@@ -30,6 +32,7 @@ export async function claimJob(prisma: PrismaClient, worker: string, lockSeconds
         createdBy: row.created_by,
         type: row.job_type,
         payload: row.payload,
+        input: row.input,
         attempts: row.attempts,
       }
     : null;

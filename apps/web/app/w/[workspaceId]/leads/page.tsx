@@ -1,5 +1,5 @@
 import { leadSchema, pageSchema } from "@prospect-ai/contracts";
-import { NICHES, NICHE_CODES } from "@prospect-ai/domain";
+import { NICHES, NICHE_CODES, canImportData } from "@prospect-ai/domain";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, buttonStyles, inputStyles } from "@/components/ui";
@@ -7,7 +7,7 @@ import { loadWorkspace } from "@/lib/workspace";
 
 export const metadata: Metadata = { title: "Leads" };
 
-const SOURCE_LABELS: Record<string, string> = { OSM: "OpenStreetMap", MANUAL: "Manual" };
+const SOURCE_LABELS: Record<string, string> = { OSM: "OpenStreetMap", CSV: "CSV", MANUAL: "Manual" };
 
 export default async function LeadsPage({
   params,
@@ -42,9 +42,19 @@ export default async function LeadsPage({
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-bold">Leads</h1>
-        <Link href={`/w/${workspace.id}/search`} className={buttonStyles.secondary}>
-          Buscar empresas
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`${base}/duplicates`} className={buttonStyles.secondary}>
+            Possíveis duplicatas
+          </Link>
+          {canImportData(workspace.role) ? (
+            <Link href={`${base}/import`} className={buttonStyles.secondary}>
+              Importar CSV
+            </Link>
+          ) : null}
+          <Link href={`/w/${workspace.id}/search`} className={buttonStyles.secondary}>
+            Buscar empresas
+          </Link>
+        </div>
       </div>
 
       <form method="get" action={base} className="flex flex-wrap items-end gap-4" role="search">

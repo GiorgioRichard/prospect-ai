@@ -16,12 +16,17 @@
     "@prospect-ai/domain": "0.0.0",
     "express": "5.3.0",
     "jose": "6.2.18",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "busboy": "1.6.0",
+    "@prospect-ai/providers": "0.0.0"
   },
   "devDependencies": {
     "@types/express": "5.0.6",
     "@types/supertest": "7.2.1",
     "supertest": "7.3.2",
-    "tsx": "4.23.15"
+    "tsx": "4.23.15",
+    "@types/busboy": "1.5.5",
+    "pg": "8.23.1",
+    "@types/pg": "8.23.1"
   }
 }

@@ -9,7 +9,7 @@ import { JOB_STATUS_LABELS, isActiveJob, percent } from "@/lib/jobs";
 import { loadWorkspace } from "@/lib/workspace";
 import { AutoRefresh, CancelJobForm } from "./job-live";
 
-export const metadata: Metadata = { title: "Busca de empresas" };
+export const metadata: Metadata = { title: "Acompanhamento de busca ou importação" };
 
 export default async function JobPage({ params }: { params: Promise<{ workspaceId: string; jobId: string }> }) {
   const { workspaceId, jobId } = await params;
@@ -24,23 +24,26 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
   const active = isActiveJob(job.status);
   const base = `/w/${workspace.id}`;
 
-  // Nomes das cidades para a tabela de cobertura.
-  const lookup = await api.get(
-    `/v1/municipalities/lookup?ids=${job.payload.municipalityIds.slice(0, 100).join(",")}`,
-    municipalityListSchema,
-  );
-  const names = new Map(lookup.ok ? lookup.data.items.map((m) => [m.id, `${m.name}/${m.uf}`] as const) : []);
+  const isImport = job.type === "CSV_IMPORT";
+
+  // Nomes das cidades para a tabela de cobertura (só buscas).
+  const cityIds = job.type === "OSM_SEARCH" ? job.payload.municipalityIds.slice(0, 100) : [];
+  const lookup = cityIds.length
+    ? await api.get(`/v1/municipalities/lookup?ids=${cityIds.join(",")}`, municipalityListSchema)
+    : null;
+  const names = new Map(lookup?.ok ? lookup.data.items.map((m) => [m.id, `${m.name}/${m.uf}`] as const) : []);
   const cityName = (id: number) => names.get(id) ?? `IBGE ${id}`;
+  const unit = isImport ? "linhas válidas" : "combinações de cidade e nicho";
   const progressText =
-    job.progress.total > 0 ? `${job.progress.processed} de ${job.progress.total} combinações de cidade e nicho` : "Aguardando";
+    job.progress.total > 0 ? `${job.progress.processed} de ${job.progress.total} ${unit}` : "Aguardando";
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
       <AutoRefresh active={active} />
-      <Link href={`${base}/search`} className="text-sm text-primary underline">
-        ← Buscar empresas
+      <Link href={isImport ? `${base}/leads` : `${base}/search`} className="text-sm text-primary underline">
+        {isImport ? "← Leads" : "← Buscar empresas"}
       </Link>
-      <h1 className="text-2xl font-bold">Busca de empresas</h1>
+      <h1 className="text-2xl font-bold">{isImport ? "Importação de CSV" : "Busca de empresas"}</h1>
 
       <Card>
         <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
@@ -55,12 +58,38 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
               max={Math.max(job.progress.total, 1)}
               value={job.progress.processed}
               className="mr-2 align-middle"
-              aria-label="Progresso da busca"
+              aria-label={isImport ? "Progresso da importação" : "Progresso da busca"}
             />
             {progressText}
           </dd>
-          <dt className="text-muted">Nichos</dt>
-          <dd>{job.payload.niches.map((n) => NICHES[n].label).join(", ")}</dd>
+          {job.type === "OSM_SEARCH" ? (
+            <>
+              <dt className="text-muted">Nichos</dt>
+              <dd>{job.payload.niches.map((n) => NICHES[n].label).join(", ")}</dd>
+            </>
+          ) : (
+            <>
+              <dt className="text-muted">Arquivo</dt>
+              <dd className="break-all">{job.payload.fileName}</dd>
+              <dt className="text-muted">Origem declarada</dt>
+              <dd>{job.payload.origin}</dd>
+              <dt className="text-muted">Linhas</dt>
+              <dd>
+                {job.payload.totalRows} no arquivo · {job.payload.validRows} válidas · {job.payload.rejectedRows} rejeitadas
+                {job.payload.rejectedRows > 0 ? (
+                  <a href={`${base}/jobs/${job.id}/rejected`} className="ml-2 text-primary underline" download>
+                    Baixar linhas rejeitadas
+                  </a>
+                ) : null}
+              </dd>
+              {job.payload.ignoredColumns.length > 0 ? (
+                <>
+                  <dt className="text-muted">Colunas ignoradas</dt>
+                  <dd>{job.payload.ignoredColumns.join(", ")}</dd>
+                </>
+              ) : null}
+            </>
+          )}
           <dt className="text-muted">Tentativas</dt>
           <dd>{job.attempts}</dd>
         </dl>
@@ -76,9 +105,12 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
           <h2 className="text-lg font-medium">Resultado</h2>
           <p className="mt-2 text-sm">
             {job.result.created} empresas novas · {job.result.updated} atualizadas · {job.result.merged} unidas a leads
-            existentes · {job.result.duplicateCandidates} possíveis duplicatas para revisar
+            existentes · {job.result.duplicateCandidates}{" "}
+            <Link href={`${base}/leads/duplicates`} className="text-primary underline">
+              possíveis duplicatas para revisar
+            </Link>
           </p>
-          <div className="mt-4 overflow-x-auto">
+          {job.result.coverage.length > 0 ? <div className="mt-4 overflow-x-auto">
             <table className="w-full text-left text-sm">
               <caption className="sr-only">Cobertura de campos por cidade e nicho</caption>
               <thead className="text-muted">
@@ -104,7 +136,7 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
                 ))}
               </tbody>
             </table>
-          </div>
+          </div> : null}
           <Link href={`${base}/leads`} className="mt-4 inline-block text-primary underline">
             Ver leads
           </Link>
@@ -124,7 +156,9 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
         </Card>
       ) : null}
 
-      <p className="text-xs text-muted">Dados de empresas © colaboradores do OpenStreetMap (ODbL).</p>
+      {isImport ? null : (
+        <p className="text-xs text-muted">Dados de empresas © colaboradores do OpenStreetMap (ODbL).</p>
+      )}
     </div>
   );
 }

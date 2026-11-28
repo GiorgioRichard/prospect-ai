@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Prospect AI API
-  version: 0.4.0
+  version: 0.5.0
   description: >
-    Contratos v1 implementados até o E04a (busca OSM, jobs e leads). Fonte de verdade dos
+    Contratos v1 implementados até o E04b (importação de CSV e revisão de duplicatas). Fonte de verdade dos
     schemas: packages/contracts (Zod). Regras gerais em docs/API.md.
 servers:
   - url: http://localhost:4000
@@ -250,6 +250,109 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/imports:
+    parameters: [{ $ref: "#/components/parameters/workspaceId" }]
+    post:
+      summary: Importa empresas de um CSV (OWNER/ADMIN); valida na hora e enfileira job CSV_IMPORT
+      description: >
+        Até 5 MB e 10.000 linhas; UTF-8 ou Windows-1252; separador ; ou , detectado. Colunas aceitas:
+        nome (obrigatória), cnpj, site, telefone, email, endereco, numero, bairro, cep, cidade, uf, nicho;
+        outras são ignoradas. Linhas inválidas (fórmulas, CNPJ/telefone/e-mail/site/CEP inválidos, cidade fora
+        do IBGE) vão para o relatório. O arquivo bruto não é guardado. Mesma Idempotency-Key com o mesmo arquivo
+        e origem devolve o mesmo job; com outro conteúdo, 409.
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 8, maxLength: 100 } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, origin, authorized]
+              properties:
+                file: { type: string, format: binary }
+                origin: { type: string, minLength: 10, maxLength: 500, description: Origem declarada dos dados }
+                authorized: { type: string, enum: ["true"], description: Confirmação de autorização e base legal }
+      responses:
+        "202":
+          description: Job de importação na fila
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/jobs/{jobId}/rejected:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: Relatório das linhas rejeitadas de uma importação (CSV com fórmulas neutralizadas)
+      responses:
+        "200":
+          description: CSV (separador ;, UTF-8 com BOM)
+          content:
+            text/csv: { schema: { type: string } }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/duplicates:
+    parameters: [{ $ref: "#/components/parameters/workspaceId" }]
+    get:
+      summary: Possíveis duplicatas abertas (mesmo nome e cidade), com os dois leads
+      parameters: [{ $ref: "#/components/parameters/cursor" }, { $ref: "#/components/parameters/limit" }]
+      responses:
+        "200":
+          description: Página de pares
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, reason, createdAt, lead, existingLead]
+                      properties:
+                        id: { type: string, format: uuid }
+                        reason: { type: string, example: NAME_AND_CITY }
+                        createdAt: { type: string, format: date-time }
+                        lead: { $ref: "#/components/schemas/Lead" }
+                        existingLead: { $ref: "#/components/schemas/Lead" }
+                  nextCursor: { type: [string, "null"] }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/duplicates/{candidateId}/merge:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: candidateId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Junta o par (OWNER/ADMIN/MEMBER); mantém o lead mais antigo e remove o outro; irreversível
+      responses:
+        "200":
+          description: Junção concluída
+          content:
+            application/json:
+              schema: { type: object, required: [keptLeadId], properties: { keptLeadId: { type: string, format: uuid } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/duplicates/{candidateId}/dismiss:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: candidateId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Marca o par como empresas diferentes (OWNER/ADMIN/MEMBER)
+      responses:
+        "204": { description: Descartada }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /v1/workspaces/{workspaceId}/leads:
     parameters: [{ $ref: "#/components/parameters/workspaceId" }]
     get:
@@ -486,7 +589,7 @@ components:
       required: [id, type, status, payload, progress, result, errors, attempts, cancelRequested, createdAt, startedAt, finishedAt]
       properties:
         id: { type: string, format: uuid }
-        type: { type: string, enum: [OSM_SEARCH] }
+        type: { type: string, enum: [OSM_SEARCH, CSV_IMPORT], description: "CSV_IMPORT: payload é o resumo da importação (arquivo, origem declarada, contagens, colunas ignoradas)" }
         status: { type: string, enum: [QUEUED, RUNNING, SUCCEEDED, PARTIAL, FAILED, CANCELED] }
         payload:
           type: object

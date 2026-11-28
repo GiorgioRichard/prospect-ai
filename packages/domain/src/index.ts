@@ -30,6 +30,7 @@ export {
 } from "./normalize.js";
 export {
   ROLES,
+  canImportData,
   canManageMembers,
   canWrite,
   decideAddMember,
