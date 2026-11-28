@@ -208,9 +208,32 @@ model Evidence {
   verifiedAt         DateTime?
   /// Job de auditoria que gerou a evidência (quando automática).
   jobId              String?   @db.Uuid
+  reviews            EvidenceReview[]
 
+  @@unique([organizationId, id])
   @@index([organizationId, leadId, status])
   @@index([organizationId, leadId, signalCode, observedAt])
+}
+
+/// Histórico de revisões e mudanças de estado de uma evidência (E06). Só acréscimo:
+/// app_user tem apenas SELECT/INSERT; some junto com a evidência (cascata).
+model EvidenceReview {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  evidenceId     String   @db.Uuid
+  evidence       Evidence @relation(fields: [organizationId, evidenceId], references: [organizationId, id], onDelete: Cascade)
+  /// HUMAN (revisão de uma pessoa), TTL (expiração) ou CONFLICT (contradiz evidência verificada).
+  reason         String
+  /// APPROVE ou REJECT quando reason = HUMAN.
+  decision       String?
+  fromStatus     String
+  toStatus       String
+  note           String?
+  reviewerId     String?  @db.Uuid
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, evidenceId, createdAt])
+  @@index([organizationId, reason, createdAt])
 }
 
 model LeadEvent {

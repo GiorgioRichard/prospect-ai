@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { PrismaClient } from "@prospect-ai/db";
 import type { BusinessProvider, Fetcher } from "@prospect-ai/providers";
 import { runAuditJob } from "./audit-job.js";
+import { expireEvidences } from "./expiry.js";
 import { runImportJob } from "./import-job.js";
 import { claimJob, completeJob } from "./queue.js";
 import { runSearchJob, type SearchJobOutcome } from "./search-job.js";
@@ -17,6 +18,8 @@ export interface WorkerDeps {
   /** Cliente HTTP seguro da auditoria (ADR-008). */
   readonly auditFetcher: Fetcher;
   readonly auditDelayMs?: number;
+  /** Intervalo da varredura de expiração de evidências (padrão 10 min; 0 desliga). */
+  readonly expiryIntervalMs?: number;
 }
 
 export interface WorkerHandle {
@@ -46,7 +49,18 @@ export function startWorker(deps: WorkerDeps): WorkerHandle {
 
   const loop = (async () => {
     log(`[worker] iniciado (${workerId})`);
+    const expiryIntervalMs = deps.expiryIntervalMs ?? 10 * 60 * 1000;
+    let lastExpiry = 0;
     while (running) {
+      if (expiryIntervalMs > 0 && Date.now() - lastExpiry >= expiryIntervalMs) {
+        lastExpiry = Date.now();
+        try {
+          const expired = await expireEvidences(deps.prisma);
+          if (expired > 0) log(`[worker] ${expired} evidências expiradas`);
+        } catch (err) {
+          log(`[worker] erro na expiração: ${err instanceof Error ? err.name : typeof err}`);
+        }
+      }
       let outcome: SearchJobOutcome | null = null;
       try {
         outcome = await processNextJob({ ...deps, workerId, log });

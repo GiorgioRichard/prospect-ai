@@ -11,6 +11,7 @@ import { requireAuth, type TokenVerifier } from "./auth.js";
 import { HttpError } from "./http-error.js";
 import { createAuditsRouter } from "./audits.js";
 import { createDuplicatesRouter } from "./duplicates.js";
+import { createEvidencesRouter } from "./evidences.js";
 import { createImportsRouter } from "./imports.js";
 import { createJobsRouter } from "./jobs.js";
 import { createLeadsRouter } from "./leads.js";
@@ -46,6 +47,7 @@ export function createApp(deps: AppDependencies): Express {
     createLeadsRouter(deps.prisma),
     createDuplicatesRouter(deps.prisma),
     createAuditsRouter(deps.prisma),
+    createEvidencesRouter(deps.prisma),
   );
   app.use("/v1/workspaces", auth, createWorkspacesRouter(deps.prisma));
 

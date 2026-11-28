@@ -5,6 +5,7 @@ import { loadTestDatabaseEnv, resetTestDatabase } from "@prospect-ai/db/testing"
 import { SafeFetchError, type BusinessProvider, type Fetcher, type SafeFetchResult } from "@prospect-ai/providers";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { expireEvidences } from "./expiry.js";
 import { processNextJob } from "./worker.js";
 
 const env = loadTestDatabaseEnv();
@@ -103,7 +104,7 @@ describe("job de auditoria", () => {
     expect(job).toMatchObject({
       status: "SUCCEEDED",
       progress: { total: 4, processed: 4 },
-      result: { audited: 2, inconclusive: 1, skippedNoWebsite: 1 },
+      result: { audited: 2, inconclusive: 1, skippedNoWebsite: 1, conflicts: 0 },
     });
 
     const bomEv = await evidences(bom);
@@ -158,5 +159,40 @@ describe("job de auditoria", () => {
     jobId = await enqueueAudit([a, b]);
     expect(await processNextJob(deps(cancelling))).toBe("CANCELED");
     expect((await evidences(b)).length).toBe(0);
+  });
+  it("evidência que contradiz uma verificada vai para revisão e registra o conflito", async () => {
+    const velho = await lead("Velho", "velho.com.br");
+    // Verificada antes: HTTPS válido. A nova auditoria vê o contrário.
+    const verified = randomUUID();
+    await owner.query(
+      `INSERT INTO "Evidence" (id, "organizationId", "leadId", "signalCode", "observedValue", status, "methodologyVersion", "observedAt", "expiresAt")
+       VALUES ($1, $2, $3, 'HTTPS_VALID', '{"valid": true}', 'HUMAN_VERIFIED', 'audit-http-v1', now() - interval '1 day', now() + interval '29 days')`,
+      [verified, orgId, velho],
+    );
+    const jobId = await enqueueAudit([velho]);
+    expect(await processNextJob(deps())).toBe("SUCCEEDED");
+
+    const latest = (await evidences(velho)).filter((e) => e.signalCode === "HTTPS_VALID" && e.id !== verified);
+    expect(latest).toHaveLength(1);
+    expect(latest[0]?.status).toBe("PENDING_REVIEW");
+    const reviews = (await owner.query(`SELECT reason, "fromStatus", "toStatus", note FROM "EvidenceReview" WHERE "evidenceId" = $1`, [latest[0]?.id]))
+      .rows;
+    expect(reviews).toMatchObject([{ reason: "CONFLICT", fromStatus: "DETECTED", toStatus: "PENDING_REVIEW" }]);
+    expect(String(reviews[0]?.note)).toContain(verified);
+    // Sinais sem verificação anterior seguem como DETECTED.
+    expect((await evidences(velho)).find((e) => e.signalCode === "SEO_TITLE")?.status).toBe("DETECTED");
+    expect((await owner.query(`SELECT result FROM "Job" WHERE id = $1`, [jobId])).rows[0].result).toMatchObject({ conflicts: 1 });
+  });
+
+  it("varredura de expiração marca vencidas como EXPIRED", async () => {
+    const bom = await lead("Bom", "bom.com.br");
+    await owner.query(
+      `INSERT INTO "Evidence" (id, "organizationId", "leadId", "signalCode", "observedValue", status, "methodologyVersion", "observedAt", "expiresAt")
+       VALUES ($1, $2, $3, 'SEO_TITLE', '{"present": true}', 'DETECTED', 'audit-http-v1', now() - interval '31 days', now() - interval '1 day')`,
+      [randomUUID(), orgId, bom],
+    );
+    expect(await expireEvidences(prisma)).toBe(1);
+    expect((await evidences(bom))[0]?.status).toBe("EXPIRED");
+    expect(await expireEvidences(prisma)).toBe(0);
   });
 });
