@@ -1,5 +1,13 @@
 # Changelog
 
+## Não lançado — E02b login na web
+- Login por magic link (Supabase Auth) no Next.js 16; sessão em cookies httpOnly renovada no `proxy.ts`; o navegador não fala com Supabase nem com a API diretamente.
+- Telas: login, onboarding (primeiro workspace), visão geral do workspace, Configurações · Membros (adicionar por ID, alterar papel, remover/sair) com ações conforme o papel.
+- Segurança: CSP com nonce por request (estrita em produção), redirect pós-login só para caminhos internos (cookie httpOnly, não query string), logout por Server Action, `nosniff`/`Referrer-Policy`/`Permissions-Policy`.
+- Rotas `/auth/callback` (PKCE, ativa) e `/auth/confirm` (token_hash, pronta para quando houver SMTP próprio e template customizado).
+- Testes: 31 unitários no web (redirect seguro, CSP, cliente da API, permissões na interface, parâmetros de confirmação). Fluxo real verificado manualmente: login, onboarding, criação de workspace, membros e 404 para workspace alheio.
+- Limitações: link do e-mail precisa ser aberto no mesmo navegador (template padrão do Supabase usa PKCE); limite de ~2 e-mails/hora no SMTP embutido; sem E2E automatizado (exige projeto Supabase de teste); convites por e-mail ainda não existem.
+
 ## Não lançado — E02 auth/workspace/RBAC
 - ADR-006 (aceito): role de runtime `app_user` sem bypass de RLS; `app.user_id` por transação; funções `SECURITY DEFINER` para membership.
 - Migração inicial `init_workspaces_rbac`: enum `Role`, timestamps, índices, FKs com cascade, RLS em todas as tabelas e grants explícitos por tabela.
