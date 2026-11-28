@@ -1,5 +1,6 @@
 import { EVIDENCE_STATUSES, SIGNAL_CODES } from "@prospect-ai/domain";
 import { z } from "zod";
+import { pipelineStageSchema } from "./pipeline.js";
 import { municipalityIdSchema, municipalitySchema, nicheCodeSchema } from "./profiles.js";
 
 export const leadSourceSchema = z.object({
@@ -13,7 +14,9 @@ export type LeadSource = z.infer<typeof leadSourceSchema>;
 export const leadSchema = z.object({
   id: z.uuid(),
   name: z.string(),
-  stage: z.string(),
+  stage: pipelineStageSchema,
+  /** Versão para concorrência otimista (PATCH /leads/:id/stage). */
+  version: z.number().int().min(0),
   niche: nicheCodeSchema.nullable(),
   municipality: municipalitySchema.nullable(),
   website: z.string().nullable(),
@@ -35,7 +38,7 @@ export type Lead = z.infer<typeof leadSchema>;
 export const leadListQuerySchema = z.object({
   cursor: z.string().min(1).max(200).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
-  stage: z.string().min(1).max(40).optional(),
+  stage: pipelineStageSchema.optional(),
   municipalityId: z.coerce.number().pipe(municipalityIdSchema).optional(),
   niche: nicheCodeSchema.optional(),
   q: z.string().trim().min(2).max(100).optional(),

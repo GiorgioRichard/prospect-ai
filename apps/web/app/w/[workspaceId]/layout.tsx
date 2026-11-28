@@ -7,7 +7,7 @@ import { ROLE_LABELS } from "@/lib/member-permissions";
 import { loadWorkspace } from "@/lib/workspace";
 
 /** Navegação de docs/DESIGN-SYSTEM.md; itens de épicos futuros aparecem desabilitados. */
-const UPCOMING = ["Pipeline", "Mensagens", "Diagnósticos"];
+const UPCOMING = ["Mensagens", "Diagnósticos"];
 
 export default async function WorkspaceLayout({
   children,
@@ -70,6 +70,11 @@ export default async function WorkspaceLayout({
               </Link>
             </li>
             <li>
+              <Link href={`${base}/pipeline`} className="block rounded-md px-3 py-2 hover:bg-bg">
+                Pipeline
+              </Link>
+            </li>
+            <li>
               <Link href={`${base}/evidences`} className="block rounded-md px-3 py-2 hover:bg-bg">
                 Revisão de evidências
               </Link>
@@ -94,7 +99,7 @@ export default async function WorkspaceLayout({
           </ul>
         </nav>
       </aside>
-      <div className="flex flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-end gap-4 border-b border-border bg-surface px-6 py-3">
           {email ? <span className="text-sm text-muted">{email}</span> : null}
           <form action={signOut}>

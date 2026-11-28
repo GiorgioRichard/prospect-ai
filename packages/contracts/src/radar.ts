@@ -1,4 +1,4 @@
-import { SUGGESTED_ACTIONS } from "@prospect-ai/domain";
+import { INTENT_LEVELS, SUGGESTED_ACTIONS } from "@prospect-ai/domain";
 import { z } from "zod";
 import { jobStatusSchema } from "./jobs.js";
 import { municipalitySchema, nicheCodeSchema, serviceCodeSchema } from "./profiles.js";
@@ -68,8 +68,8 @@ export const radarItemSchema = serviceScoreSchema.extend({
   }),
   /** Score de todos os serviços do perfil para o lead (melhor primeiro). */
   services: z.array(serviceScoreSchema),
-  /** Interesse real só após interação registrada (CRM, E08/E09). */
-  intent: z.literal("NO_INTERACTION"),
+  /** Intenção pela etapa atual do pipeline (interesse real só após interação registrada). */
+  intent: z.enum(INTENT_LEVELS),
   feedback: z.object({
     relevant: z.number().int().min(0),
     notRelevant: z.number().int().min(0),

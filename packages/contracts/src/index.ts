@@ -129,3 +129,19 @@ export {
   type RadarRun,
   type ServiceScoreView,
 } from "./radar.js";
+export {
+  PIPELINE_COLUMN_LIMIT,
+  addNoteBodySchema,
+  changeStageBodySchema,
+  leadEventListQuerySchema,
+  leadEventSchema,
+  lostReasonSchema,
+  pipelineCardSchema,
+  pipelineSchema,
+  pipelineStageSchema,
+  type AddNoteBody,
+  type ChangeStageBody,
+  type LeadEvent,
+  type Pipeline,
+  type PipelineCard,
+} from "./pipeline.js";

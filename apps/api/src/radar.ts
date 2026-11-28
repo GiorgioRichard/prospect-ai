@@ -18,10 +18,12 @@ import {
   RADAR_METHODOLOGY_VERSION,
   bestService,
   canWrite,
+  intentFromStage,
   radarWeekStart,
   scoreLeadService,
   type LeadServiceScore,
   type NicheCode,
+  type PipelineStage,
   type ServiceCode,
   type SignalCode,
 } from "@prospect-ai/domain";
@@ -209,7 +211,7 @@ export function createRadarRouter(prisma: PrismaClient): Router {
         ...(after ? { cursor: { id: after }, skip: 1 } : {}),
         include: {
           lead: {
-            select: { id: true, name: true, niche: true, website: true, municipality: { select: { id: true, name: true, uf: true } } },
+            select: { id: true, name: true, niche: true, website: true, stage: true, municipality: { select: { id: true, name: true, uf: true } } },
           },
           feedback: { select: { userId: true, relevant: true, note: true } },
         },
@@ -235,9 +237,15 @@ export function createRadarRouter(prisma: PrismaClient): Router {
         latestEvidenceAt: row.latestEvidenceAt?.toISOString() ?? null,
         action: row.action as RadarItem["action"],
         methodologyVersion: best?.methodologyVersion ?? RADAR_METHODOLOGY_VERSION,
-        lead: { ...row.lead, niche: row.lead.niche as NicheCode | null },
+        lead: {
+          id: row.lead.id,
+          name: row.lead.name,
+          website: row.lead.website,
+          municipality: row.lead.municipality,
+          niche: row.lead.niche as NicheCode | null,
+        },
         services: services.success ? services.data : [],
-        intent: "NO_INTERACTION",
+        intent: intentFromStage(row.lead.stage as PipelineStage),
         feedback: {
           relevant: row.feedback.filter((f) => f.relevant).length,
           notRelevant: row.feedback.filter((f) => !f.relevant).length,

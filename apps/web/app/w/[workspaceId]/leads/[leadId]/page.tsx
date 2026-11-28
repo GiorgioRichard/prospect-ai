@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { leadDetailSchema, leadEvidenceHistorySchema, leadScoresSchema, type EvidenceWithReviews } from "@prospect-ai/contracts";
-import { NICHES, SERVICE_LABELS, SIGNAL_CODES, SIGNAL_LABELS, canReviewStatus, canWrite } from "@prospect-ai/domain";
+import {
+  leadDetailSchema,
+  leadEventSchema,
+  leadEvidenceHistorySchema,
+  leadScoresSchema,
+  pageSchema,
+  type EvidenceWithReviews,
+} from "@prospect-ai/contracts";
+import { NICHES, SERVICE_LABELS, SIGNAL_CODES, SIGNAL_LABELS, STAGE_LABELS, canReviewStatus, canWrite } from "@prospect-ai/domain";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -8,8 +15,10 @@ import { z } from "zod";
 import { Card } from "@/components/ui";
 import { READING_LABELS, STATUS_LABELS, STATUS_STYLES, describeEvidence, describeReview, readingOf } from "@/lib/evidence";
 import { ACTION_LABELS, CONFIDENCE_LABELS, CONFIDENCE_STYLES, FACTOR_LABELS, FACTOR_ORDER, formatFactor, scoreLabel } from "@/lib/radar";
+import { describeLeadEvent } from "@/lib/pipeline";
 import { loadWorkspace } from "@/lib/workspace";
 import { ReviewForm } from "../../evidences/review-form";
+import { MoveStageForm, NoteForm } from "../../pipeline/stage-forms";
 import { AuditLeadButton } from "../audit-buttons";
 
 export const metadata: Metadata = { title: "Lead" };
@@ -22,10 +31,11 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
   const { workspaceId, leadId } = await params;
   if (!z.uuid().safeParse(leadId).success) notFound();
   const { workspace, api, userId } = await loadWorkspace(workspaceId);
-  const [result, historyResult, scoresResult] = await Promise.all([
+  const [result, historyResult, scoresResult, eventsResult] = await Promise.all([
     api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}`, leadDetailSchema),
     api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}/evidences`, leadEvidenceHistorySchema),
     api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}/scores`, leadScoresSchema),
+    api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}/events?limit=50`, pageSchema(leadEventSchema)),
   ]);
   if (!result.ok) {
     if (result.status === 404) notFound();
@@ -68,6 +78,51 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
               .join(", ") || "—"}
           </dd>
         </dl>
+      </Card>
+
+      <Card>
+        <div className="flex flex-wrap items-start justify-between gap-6">
+          <div>
+            <h2 className="text-lg font-medium">Pipeline</h2>
+            <p className="mt-1 text-sm">
+              Etapa atual: <strong>{STAGE_LABELS[lead.stage]}</strong>
+            </p>
+            <Link href={`/w/${workspace.id}/pipeline`} className="mt-1 inline-block text-sm text-primary underline">
+              Ver pipeline
+            </Link>
+          </div>
+          {writer ? (
+            <div className="flex w-full max-w-xs flex-col gap-4">
+              <MoveStageForm
+                key={`${lead.stage}-${lead.version}`}
+                workspaceId={workspace.id}
+                leadId={lead.id} stage={lead.stage} version={lead.version} leadName={lead.name} />
+            </div>
+          ) : null}
+        </div>
+        {writer ? (
+          <div className="mt-4 max-w-xl">
+            <NoteForm workspaceId={workspace.id} leadId={lead.id} />
+          </div>
+        ) : null}
+        <h3 className="mt-6 font-medium">Histórico</h3>
+        {eventsResult.ok && eventsResult.data.items.length > 0 ? (
+          <ol className="mt-2 flex flex-col gap-3 border-l border-border pl-4 text-sm">
+            {eventsResult.data.items.map((event) => {
+              const text = describeLeadEvent(event, userId);
+              return (
+                <li key={event.id}>
+                  <p>
+                    <span className="text-muted">{dateTime.format(new Date(event.createdAt))}</span> · {text.title}
+                  </p>
+                  {text.detail ? <p className="mt-0.5 whitespace-pre-line text-muted">“{text.detail}”</p> : null}
+                </li>
+              );
+            })}
+          </ol>
+        ) : (
+          <p className="mt-2 text-sm text-muted">Nenhuma interação registrada ainda.</p>
+        )}
       </Card>
 
       {scoresResult.ok && scoresResult.data.profiles.length > 0 ? (

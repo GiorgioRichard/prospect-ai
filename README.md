@@ -1,6 +1,6 @@
 # Prospect AI — documentação de engenharia
 
-Versão 1.0.0 · 26/11/2026 · baseline proposta para aprovação. E01 (monorepo/CI), E02 (auth/workspace/RBAC), E02b (login na web), E03 (perfil comercial) , E04 (busca OSM, importação de CSV, jobs, leads e duplicatas) E05 (auditoria isolada de sites), E06 (revisão de evidências) e E07 (score e radar semanal) implementados; ver CHANGELOG.
+Versão 1.0.0 · 26/11/2026 · baseline proposta para aprovação. E01 (monorepo/CI), E02 (auth/workspace/RBAC), E02b (login na web), E03 (perfil comercial) , E04 (busca OSM, importação de CSV, jobs, leads e duplicatas) E05 (auditoria isolada de sites), E06 (revisão de evidências), E07 (score e radar semanal) e E08 (pipeline comercial) implementados; ver CHANGELOG.
 
 ## Desenvolvimento local
 Requer Node.js 24+, npm 11+ e PostgreSQL 17.
