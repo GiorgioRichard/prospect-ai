@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { leadDetailSchema } from "@prospect-ai/contracts";
-import { NICHES, SIGNAL_CODES, SIGNAL_LABELS, canWrite } from "@prospect-ai/domain";
+import { leadDetailSchema, leadEvidenceHistorySchema, type EvidenceWithReviews } from "@prospect-ai/contracts";
+import { NICHES, SIGNAL_CODES, SIGNAL_LABELS, canReviewStatus, canWrite } from "@prospect-ai/domain";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { Card } from "@/components/ui";
-import { READING_LABELS, describeEvidence, readingOf } from "@/lib/evidence";
+import { READING_LABELS, STATUS_LABELS, STATUS_STYLES, describeEvidence, describeReview, readingOf } from "@/lib/evidence";
 import { loadWorkspace } from "@/lib/workspace";
+import { ReviewForm } from "../../evidences/review-form";
 import { AuditLeadButton } from "../audit-buttons";
 
 export const metadata: Metadata = { title: "Lead" };
@@ -19,18 +20,26 @@ const READING_STYLES = { ok: "text-success", issue: "text-danger", unknown: "tex
 export default async function LeadPage({ params }: { params: Promise<{ workspaceId: string; leadId: string }> }) {
   const { workspaceId, leadId } = await params;
   if (!z.uuid().safeParse(leadId).success) notFound();
-  const { workspace, api } = await loadWorkspace(workspaceId);
-  const result = await api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}`, leadDetailSchema);
+  const { workspace, api, userId } = await loadWorkspace(workspaceId);
+  const [result, historyResult] = await Promise.all([
+    api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}`, leadDetailSchema),
+    api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}/evidences`, leadEvidenceHistorySchema),
+  ]);
   if (!result.ok) {
     if (result.status === 404) notFound();
     throw new Error(`Falha ao carregar lead (requestId ${result.error.requestId})`);
   }
   const lead = result.data;
   const bySignal = new Map(lead.evidences.map((e) => [e.signalCode, e]));
+  const history = new Map<string, EvidenceWithReviews[]>();
+  for (const item of historyResult.ok ? historyResult.data.items : []) {
+    history.set(item.signalCode, [...(history.get(item.signalCode) ?? []), item]);
+  }
   const address = [lead.street, lead.houseNumber, lead.district].filter(Boolean).join(", ");
+  const writer = canWrite(workspace.role);
 
   return (
-    <div className="flex max-w-4xl flex-col gap-6">
+    <div className="flex max-w-5xl flex-col gap-6">
       <Link href={`/w/${workspace.id}/leads`} className="text-sm text-primary underline">
         ← Leads
       </Link>
@@ -65,10 +74,11 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
             <h2 className="text-lg font-medium">Auditoria do site</h2>
             <p className="mt-1 text-sm text-muted">
               {lead.lastAuditAt ? `Última auditoria: ${dateTime.format(new Date(lead.lastAuditAt))}` : "Ainda não auditado."} Verifica só a
-              página inicial e o robots.txt; sinais técnicos não indicam interesse de compra.
+              página inicial e o robots.txt; sinais técnicos não indicam interesse de compra. Só evidências aprovadas e dentro da
+              validade contam para o score.
             </p>
           </div>
-          {lead.website && canWrite(workspace.role) ? (
+          {lead.website && writer ? (
             <AuditLeadButton workspaceId={workspace.id} leadId={lead.id} idempotencyKey={randomUUID()} />
           ) : null}
         </div>
@@ -80,9 +90,9 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
               <thead className="text-muted">
                 <tr>
                   <th scope="col" className="py-2 pr-4 font-medium">Sinal</th>
-                  <th scope="col" className="py-2 pr-4 font-medium">Leitura</th>
                   <th scope="col" className="py-2 pr-4 font-medium">Observado</th>
-                  <th scope="col" className="py-2 font-medium">Quando / método</th>
+                  <th scope="col" className="py-2 pr-4 font-medium">Estado</th>
+                  {writer ? <th scope="col" className="py-2 font-medium">Revisão</th> : null}
                 </tr>
               </thead>
               <tbody>
@@ -90,18 +100,40 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
                   const ev = bySignal.get(code);
                   if (!ev) return null;
                   const reading = readingOf(ev);
+                  const decided = ev.status === "HUMAN_VERIFIED" || ev.status === "REJECTED";
+                  const form = (
+                    <ReviewForm workspaceId={workspace.id} evidenceId={ev.id} status={ev.status} signalLabel={SIGNAL_LABELS[code]} />
+                  );
                   return (
                     <tr key={code} className="border-t border-border align-top">
-                      <th scope="row" className="py-2 pr-4 font-normal">{SIGNAL_LABELS[code]}</th>
-                      <td className={`py-2 pr-4 ${READING_STYLES[reading]}`}>{READING_LABELS[reading]}</td>
-                      <td className="py-2 pr-4 break-words">{describeEvidence(ev)}</td>
-                      <td className="py-2 text-muted">
-                        {dateTime.format(new Date(ev.observedAt))}
-                        <br />
-                        <span className="text-xs">
-                          {ev.methodologyVersion} · {ev.status === "DETECTED" ? "detectado, aguardando revisão" : ev.status.toLowerCase()}
-                        </span>
+                      <th scope="row" className="py-3 pr-4 font-normal">
+                        {SIGNAL_LABELS[code]}
+                      </th>
+                      <td className="py-3 pr-4">
+                        <span className={READING_STYLES[reading]}>{READING_LABELS[reading]}</span>
+                        <p className="mt-1 break-words">{describeEvidence(ev)}</p>
                       </td>
+                      <td className="py-3 pr-4">
+                        <span className={STATUS_STYLES[ev.status]}>{STATUS_LABELS[ev.status]}</span>
+                        <p className="mt-1 text-xs text-muted">
+                          {dateTime.format(new Date(ev.observedAt))} · {ev.methodologyVersion}
+                          {ev.expiresAt ? ` · vale até ${dateTime.format(new Date(ev.expiresAt))}` : ""}
+                        </p>
+                      </td>
+                      {writer ? (
+                        <td className="py-3">
+                          {!canReviewStatus(ev.status) ? (
+                            <span className="text-xs text-muted">Audite de novo para revisar</span>
+                          ) : decided ? (
+                            <details>
+                              <summary className="cursor-pointer text-sm text-primary">Rever decisão</summary>
+                              <div className="mt-2">{form}</div>
+                            </details>
+                          ) : (
+                            form
+                          )}
+                        </td>
+                      ) : null}
                     </tr>
                   );
                 })}
@@ -110,6 +142,49 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
           </div>
         ) : null}
       </Card>
+
+      {history.size > 0 ? (
+        <Card>
+          <h2 className="text-lg font-medium">Histórico de evidências</h2>
+          <p className="mt-1 text-sm text-muted">
+            Todas as observações e decisões ficam registradas; nada é apagado ou editado.
+          </p>
+          <ul className="mt-4 flex flex-col gap-2">
+            {SIGNAL_CODES.filter((code) => history.has(code)).map((code) => {
+              const items = history.get(code) ?? [];
+              return (
+                <li key={code}>
+                  <details>
+                    <summary className="cursor-pointer text-sm">
+                      {SIGNAL_LABELS[code]} <span className="text-muted">({items.length} {items.length === 1 ? "observação" : "observações"})</span>
+                    </summary>
+                    <ol className="mt-2 flex flex-col gap-3 border-l border-border pl-4 text-sm">
+                      {items.map((item) => (
+                        <li key={item.id}>
+                          <p>
+                            <span className="text-muted">{dateTime.format(new Date(item.observedAt))}</span> · {describeEvidence(item)} ·{" "}
+                            <span className={STATUS_STYLES[item.status]}>{STATUS_LABELS[item.status]}</span>
+                          </p>
+                          {item.reviews.length > 0 ? (
+                            <ul className="mt-1 flex flex-col gap-1 text-xs text-muted">
+                              {item.reviews.map((r) => (
+                                <li key={r.id}>
+                                  {dateTime.format(new Date(r.createdAt))} · {describeReview(r, userId)}
+                                  {r.reason === "HUMAN" && r.note ? ` — “${r.note}”` : ""}
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ol>
+                  </details>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      ) : null}
     </div>
   );
 }

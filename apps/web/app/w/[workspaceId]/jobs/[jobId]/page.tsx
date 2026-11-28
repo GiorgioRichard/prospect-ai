@@ -120,9 +120,14 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
           <p className="mt-2 text-sm">
             {job.result.audited} sites auditados · {job.result.inconclusive} inconclusivos (não responderam ou bloqueados) ·{" "}
             {job.result.skippedNoWebsite} sem site · {job.result.evidences} evidências registradas
+            {job.result.conflicts > 0 ? ` · ${job.result.conflicts} em conflito com evidências verificadas` : ""}
           </p>
           <p className="mt-2 text-sm text-muted">
-            As evidências entram como “detectado” e passam por revisão humana antes de uso comercial.
+            As evidências entram como “detectado” e passam por{" "}
+            <Link href={`/w/${workspace.id}/evidences`} className="text-primary underline">
+              revisão humana
+            </Link>{" "}
+            antes de uso comercial.
           </p>
         </Card>
       ) : null}

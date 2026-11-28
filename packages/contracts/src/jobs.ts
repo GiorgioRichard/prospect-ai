@@ -103,6 +103,8 @@ export const auditJobResultSchema = z.object({
   inconclusive: z.number().int().min(0),
   skippedNoWebsite: z.number().int().min(0),
   evidences: z.number().int().min(0),
+  /** Evidências que contradizem uma verificada e foram para revisão (E06); ausente em jobs antigos. */
+  conflicts: z.number().int().min(0).default(0),
 });
 export type AuditJobResult = z.infer<typeof auditJobResultSchema>;
 

@@ -1,6 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { auditJobPayloadSchema, type AuditJobResult } from "@prospect-ai/contracts";
 import { withUserContext, type Prisma } from "@prospect-ai/db";
-import { AUDIT_METHODOLOGY_VERSION, STRUCTURAL_SIGNAL_TTL_DAYS } from "@prospect-ai/domain";
+import { AUDIT_METHODOLOGY_VERSION, STRUCTURAL_SIGNAL_TTL_DAYS, conflictsWithVerified } from "@prospect-ai/domain";
 import { auditSite, type Fetcher } from "@prospect-ai/providers";
 import { completeJob, heartbeat, type ClaimedJob, type FinalStatus } from "./queue.js";
 import type { SearchJobDeps, SearchJobOutcome } from "./search-job.js";
@@ -28,7 +29,7 @@ export async function runAuditJob(job: ClaimedJob, deps: AuditDeps): Promise<Sea
   }
 
   const leadIds = payload.data.leadIds;
-  const result: AuditJobResult = { audited: 0, inconclusive: 0, skippedNoWebsite: 0, evidences: 0 };
+  const result: AuditJobResult = { audited: 0, inconclusive: 0, skippedNoWebsite: 0, evidences: 0, conflicts: 0 };
   const finish = (status: FinalStatus) =>
     completeJob(prisma, job.id, worker, status, result as unknown as Parameters<typeof completeJob>[4], []);
 
@@ -54,22 +55,55 @@ export async function runAuditJob(job: ClaimedJob, deps: AuditDeps): Promise<Sea
       const observedAt = new Date();
       const expiresAt = new Date(observedAt.getTime() + STRUCTURAL_SIGNAL_TTL_DAYS * DAY_MS);
 
-      await withUserContext(prisma, job.createdBy, (tx) =>
-        tx.evidence.createMany({
-          data: drafts.map((draft) => ({
+      const conflicts = await withUserContext(prisma, job.createdBy, async (tx) => {
+        // Última evidência verificada e vigente de cada sinal: se a nova a contradiz, vai para revisão.
+        const verified = await tx.evidence.findMany({
+          where: { organizationId: job.organizationId, leadId, status: "HUMAN_VERIFIED", expiresAt: { gt: observedAt } },
+          orderBy: [{ observedAt: "desc" }, { id: "desc" }],
+          select: { id: true, signalCode: true, observedValue: true, observedAt: true },
+        });
+        const verifiedBySignal = new Map<string, (typeof verified)[number]>();
+        for (const v of verified) if (!verifiedBySignal.has(v.signalCode)) verifiedBySignal.set(v.signalCode, v);
+
+        const rows = drafts.map((draft) => {
+          const previous = verifiedBySignal.get(draft.signalCode);
+          const conflict =
+            previous !== undefined &&
+            conflictsWithVerified(draft, { signalCode: draft.signalCode, observedValue: previous.observedValue, status: "HUMAN_VERIFIED" });
+          return { id: randomUUID(), draft, conflictWith: conflict ? previous : undefined };
+        });
+
+        await tx.evidence.createMany({
+          data: rows.map(({ id, draft, conflictWith }) => ({
+            id,
             organizationId: job.organizationId,
             leadId,
             signalCode: draft.signalCode,
             sourceUrl: draft.sourceUrl,
             observedValue: draft.observedValue as Prisma.InputJsonObject,
-            status: draft.status,
+            status: conflictWith ? "PENDING_REVIEW" : draft.status,
             methodologyVersion: AUDIT_METHODOLOGY_VERSION,
             observedAt,
             expiresAt,
             jobId: job.id,
           })),
-        }),
-      );
+        });
+        const conflicting = rows.filter((r) => r.conflictWith !== undefined);
+        if (conflicting.length > 0) {
+          await tx.evidenceReview.createMany({
+            data: conflicting.map(({ id, conflictWith }) => ({
+              organizationId: job.organizationId,
+              evidenceId: id,
+              reason: "CONFLICT",
+              fromStatus: "DETECTED",
+              toStatus: "PENDING_REVIEW",
+              note: `Contradiz a evidência verificada ${conflictWith?.id ?? ""} (observada em ${conflictWith?.observedAt.toISOString() ?? "?"})`,
+            })),
+          });
+        }
+        return conflicting.length;
+      });
+      result.conflicts += conflicts;
       result.evidences += drafts.length;
       const reachable = drafts.find((d) => d.signalCode === "SITE_REACHABLE");
       if (reachable?.status === "DETECTED") result.audited++;

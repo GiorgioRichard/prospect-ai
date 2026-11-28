@@ -1,5 +1,15 @@
 # Changelog
 
+## Não lançado — E06 revisão de evidências
+- Revisão humana: aprovar (HUMAN_VERIFIED) ou rejeitar (REJECTED, com nota obrigatória) por OWNER/ADMIN/MEMBER; decisão pode ser revista. Concorrência otimista (`expectedStatus`, 409) e só a observação mais recente de cada sinal é revisável. Inconclusivas e expiradas não são revisáveis: audite de novo.
+- Histórico só de acréscimo (`EvidenceReview`): quem, quando, de/para, motivo (HUMAN, TTL, CONFLICT) e nota. RLS permite apenas SELECT/INSERT; revisão humana sempre em nome de quem está logado.
+- Imutabilidade: trigger impede alterar o que foi observado (valor, URL, método, datas, job); evidência expirada não volta a valer.
+- Expiração: `app.expire_evidences()` (SECURITY DEFINER) chamada pelo worker a cada 10 min (`EVIDENCE_EXPIRY_INTERVAL_MS`); leituras da API já tratam evidência vencida como EXPIRED. REJECTED não expira.
+- Conflitos: nova auditoria que contradiz a última evidência verificada vigente do mesmo sinal entra como PENDING_REVIEW, com registro CONFLICT; resultado do job ganha `conflicts`.
+- API: `POST /evidences/:id/reviews`, `GET /evidences` (fila), `GET /evidences/summary` (pendentes, conflitos, aprovadas, rejeitadas e precisão contra a meta do PRD de 90% em 100 verificações), `GET /leads/:id/evidences` (histórico). OpenAPI 0.7.0.
+- Web: página "Revisão de evidências" (resumo, filtro por sinal, aprovar/rejeitar com nota) e, no detalhe do lead, estado de cada sinal, revisão, "rever decisão" e histórico por sinal.
+- Testes: 319 no total (domínio 53, banco 31, contratos 7, provedores 95, API 72, web 39, worker 22).
+
 ## Não lançado — E05 auditoria isolada de sites
 - ADR-008: isolamento da auditoria. Cliente HTTP resistente a SSRF (`safeFetch`): só HTTP(S) nas portas 80/443, sem credenciais na URL, todos os IPs do nome validados e conexão fixada no IP validado (sem DNS rebinding), redirecionamentos manuais revalidados (máx. 5), bloqueio de faixas não públicas IPv4/IPv6 (inclui metadados, CGNAT, IPv4 mapeado, NAT64, 6to4, Teredo), 15 s, 2 MB, só HTML/texto. Isolamento de rede do worker vira pré-requisito de produção.
 - Sinais (método `audit-http-v1`, página inicial + robots.txt): site acessível, HTTPS válido, HTTP→HTTPS, viewport, título, meta description, canonical, noindex (meta/header) e robots.txt bloqueando tudo. Falhas de rede/DNS/bloqueio geram INCONCLUSIVE, nunca "ausência".

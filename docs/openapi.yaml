@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Prospect AI API
-  version: 0.6.0
+  version: 0.7.0
   description: >
-    Contratos v1 implementados até o E05 (auditoria isolada de sites). Fonte de verdade dos
+    Contratos v1 implementados até o E06 (revisão de evidências). Fonte de verdade dos
     schemas: packages/contracts (Zod). Regras gerais em docs/API.md.
 servers:
   - url: http://localhost:4000
@@ -302,7 +302,7 @@ paths:
       - { $ref: "#/components/parameters/workspaceId" }
       - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
     get:
-      summary: Detalhe do lead com a evidência mais recente de cada sinal
+      summary: Detalhe do lead com a evidência mais recente de cada sinal (status efetivo; vencida = EXPIRED)
       responses:
         "200":
           description: Lead e evidências
@@ -332,6 +332,7 @@ paths:
                             observedAt: { type: string, format: date-time }
                             expiresAt: { type: [string, "null"], format: date-time }
                             jobId: { type: [string, "null"], format: uuid }
+                            verifiedAt: { type: [string, "null"], format: date-time }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
   /v1/workspaces/{workspaceId}/leads/{leadId}/audits:
@@ -378,6 +379,112 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error", description: Nenhum lead pendente }
+  /v1/workspaces/{workspaceId}/leads/{leadId}/evidences:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: Histórico completo de evidências do lead, com as revisões de cada uma (até 500)
+      responses:
+        "200":
+          description: Evidências (mais recentes primeiro) com reviews em ordem cronológica
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/EvidenceWithReviews" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/evidences:
+    parameters: [{ $ref: "#/components/parameters/workspaceId" }]
+    get:
+      summary: Fila de revisão — pendentes (DETECTED/PENDING_REVIEW/AUTO_VERIFIED), vigentes e mais recentes de cada sinal
+      parameters:
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+        - { name: signalCode, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Página da fila (observedAt desc)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  nextCursor: { type: [string, "null"] }
+                  items:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: "#/components/schemas/Evidence"
+                        - type: object
+                          required: [lead]
+                          properties:
+                            lead:
+                              type: object
+                              required: [id, name, website]
+                              properties:
+                                id: { type: string, format: uuid }
+                                name: { type: string }
+                                website: { type: [string, "null"] }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/evidences/summary:
+    parameters: [{ $ref: "#/components/parameters/workspaceId" }]
+    get:
+      summary: Contagens da fila e precisão da amostra revisada (última decisão humana por evidência)
+      responses:
+        "200":
+          description: Resumo
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pending, conflicts, approved, rejected, precision, target]
+                properties:
+                  pending: { type: integer }
+                  conflicts: { type: integer }
+                  approved: { type: integer }
+                  rejected: { type: integer }
+                  precision: { type: [number, "null"], minimum: 0, maximum: 1 }
+                  target:
+                    type: object
+                    properties: { precision: { type: number, example: 0.9 }, sample: { type: integer, example: 100 } }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/evidences/{evidenceId}/reviews:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: evidenceId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Aprova ou rejeita uma evidência (OWNER/ADMIN/MEMBER); histórico só de acréscimo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision, expectedStatus]
+              properties:
+                decision: { type: string, enum: [APPROVE, REJECT] }
+                note: { type: string, maxLength: 1000, description: Obrigatória para REJECT }
+                expectedStatus: { type: string, description: Estado que a pessoa via (concorrência otimista) }
+      responses:
+        "200":
+          description: Evidência atualizada com o histórico
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EvidenceWithReviews" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error", description: Estado mudou ou há auditoria mais recente do mesmo sinal }
+        "422": { $ref: "#/components/responses/Error", description: Sem nota na rejeição, inconclusiva/expirada ou mesma decisão }
   /v1/workspaces/{workspaceId}/duplicates:
     parameters: [{ $ref: "#/components/parameters/workspaceId" }]
     get:
@@ -590,6 +697,39 @@ components:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
     Role: { type: string, enum: [OWNER, ADMIN, MEMBER, VIEWER] }
+    Evidence:
+      type: object
+      required: [id, signalCode, sourceUrl, observedValue, status, methodologyVersion, observedAt, expiresAt, jobId, verifiedAt]
+      properties:
+        id: { type: string, format: uuid }
+        signalCode: { type: string }
+        sourceUrl: { type: [string, "null"] }
+        observedValue: { description: Valor observado (varia por sinal) }
+        status: { type: string, enum: [DETECTED, PENDING_REVIEW, AUTO_VERIFIED, HUMAN_VERIFIED, REJECTED, EXPIRED, RESOLVED, INCONCLUSIVE], description: Status efetivo (vencida = EXPIRED) }
+        methodologyVersion: { type: string }
+        observedAt: { type: string, format: date-time }
+        expiresAt: { type: [string, "null"], format: date-time }
+        jobId: { type: [string, "null"], format: uuid }
+        verifiedAt: { type: [string, "null"], format: date-time }
+    EvidenceReview:
+      type: object
+      required: [id, reason, decision, fromStatus, toStatus, note, reviewerId, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        reason: { type: string, enum: [HUMAN, TTL, CONFLICT] }
+        decision: { type: [string, "null"], enum: [APPROVE, REJECT, null] }
+        fromStatus: { type: string }
+        toStatus: { type: string }
+        note: { type: [string, "null"] }
+        reviewerId: { type: [string, "null"], format: uuid }
+        createdAt: { type: string, format: date-time }
+    EvidenceWithReviews:
+      allOf:
+        - $ref: "#/components/schemas/Evidence"
+        - type: object
+          required: [reviews]
+          properties:
+            reviews: { type: array, items: { $ref: "#/components/schemas/EvidenceReview" } }
     Workspace:
       type: object
       required: [id, name, role, createdAt]
@@ -670,7 +810,7 @@ components:
       required: [id, type, status, payload, progress, result, errors, attempts, cancelRequested, createdAt, startedAt, finishedAt]
       properties:
         id: { type: string, format: uuid }
-        type: { type: string, enum: [OSM_SEARCH, CSV_IMPORT, AUDIT], description: "CSV_IMPORT: payload é o resumo da importação. AUDIT: payload { leadIds } e result { audited, inconclusive, skippedNoWebsite, evidences }" }
+        type: { type: string, enum: [OSM_SEARCH, CSV_IMPORT, AUDIT], description: "CSV_IMPORT: payload é o resumo da importação. AUDIT: payload { leadIds } e result { audited, inconclusive, skippedNoWebsite, evidences, conflicts }" }
         status: { type: string, enum: [QUEUED, RUNNING, SUCCEEDED, PARTIAL, FAILED, CANCELED] }
         payload:
           type: object

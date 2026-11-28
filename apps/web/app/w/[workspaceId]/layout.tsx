@@ -64,6 +64,11 @@ export default async function WorkspaceLayout({
                 Leads
               </Link>
             </li>
+            <li>
+              <Link href={`${base}/evidences`} className="block rounded-md px-3 py-2 hover:bg-bg">
+                Revisão de evidências
+              </Link>
+            </li>
             {UPCOMING.map((label) => (
               <li key={label}>
                 <span aria-disabled="true" className="block rounded-md px-3 py-2 text-muted">

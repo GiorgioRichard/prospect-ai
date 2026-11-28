@@ -13,6 +13,7 @@ const configSchema = z.object({
     .min(5)
     .default("ProspectAI-Audit/0.5 (+https://github.com/GiorgioRichard/prospect-ai)"),
   AUDIT_DELAY_MS: z.coerce.number().int().min(0).max(60_000).default(1000),
+  EVIDENCE_EXPIRY_INTERVAL_MS: z.coerce.number().int().min(0).max(86_400_000).default(600_000),
   WORKER_POLL_MS: z.coerce.number().int().min(250).max(60_000).default(2000),
   WORKER_LOCK_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
   WORKER_RETRY_BASE_SECONDS: z.coerce.number().int().min(1).max(3600).default(30),

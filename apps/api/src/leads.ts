@@ -15,11 +15,10 @@ import {
   normalizeCompanyName,
   normalizeEmail,
   normalizeWebsite,
-  type EvidenceStatus,
   type NicheCode,
-  type SignalCode,
 } from "@prospect-ai/domain";
 import { getUserId } from "./auth.js";
+import { EVIDENCE_SELECT, toEvidence } from "./evidences.js";
 import { HttpError } from "./http-error.js";
 import { decodeCursor, toPage } from "./pagination.js";
 import { requireActorRole } from "./tenant.js";
@@ -129,34 +128,19 @@ export function createLeadsRouter(prisma: PrismaClient): Router {
         where: { organizationId: workspaceId, leadId },
         orderBy: [{ observedAt: "desc" }, { id: "desc" }],
         take: 500,
-        select: {
-          id: true,
-          signalCode: true,
-          sourceUrl: true,
-          observedValue: true,
-          status: true,
-          methodologyVersion: true,
-          observedAt: true,
-          expiresAt: true,
-          jobId: true,
-        },
+        select: EVIDENCE_SELECT,
       });
       return { lead, evidences };
     });
     if (!data) throw new HttpError("NOT_FOUND", "Lead não encontrado");
 
+    const now = new Date();
     const latest = new Map<string, (typeof data.evidences)[number]>();
     for (const evidence of data.evidences) if (!latest.has(evidence.signalCode)) latest.set(evidence.signalCode, evidence);
     const body: LeadDetail = {
       ...toLead(data.lead),
       lastAuditAt: data.evidences[0]?.observedAt.toISOString() ?? null,
-      evidences: [...latest.values()].map((e) => ({
-        ...e,
-        signalCode: e.signalCode as SignalCode,
-        status: e.status as EvidenceStatus,
-        observedAt: e.observedAt.toISOString(),
-        expiresAt: e.expiresAt?.toISOString() ?? null,
-      })),
+      evidences: [...latest.values()].map((e) => toEvidence(e, now)),
     };
     res.json(body);
   });

@@ -1,5 +1,5 @@
 import type { Evidence } from "@prospect-ai/contracts";
-import { readSignal, type SignalReading } from "@prospect-ai/domain";
+import { readSignal, type EvidenceStatus, type ReviewReason, type SignalReading } from "@prospect-ai/domain";
 
 const ERROR_TEXT: Record<string, string> = {
   tls: "certificado inválido",
@@ -50,4 +50,37 @@ export const READING_LABELS: Readonly<Record<SignalReading, string>> = {
 
 export function readingOf(evidence: Pick<Evidence, "signalCode" | "observedValue" | "status">): SignalReading {
   return readSignal(evidence.signalCode, evidence.observedValue, evidence.status);
+}
+
+export const STATUS_LABELS: Readonly<Record<EvidenceStatus, string>> = {
+  DETECTED: "Detectado, aguardando revisão",
+  PENDING_REVIEW: "Em conflito, aguardando revisão",
+  AUTO_VERIFIED: "Verificado automaticamente",
+  HUMAN_VERIFIED: "Verificado por pessoa",
+  REJECTED: "Rejeitado",
+  EXPIRED: "Expirado",
+  RESOLVED: "Resolvido",
+  INCONCLUSIVE: "Inconclusivo",
+};
+
+export const STATUS_STYLES: Readonly<Record<EvidenceStatus, string>> = {
+  DETECTED: "text-muted",
+  PENDING_REVIEW: "text-danger",
+  AUTO_VERIFIED: "text-muted",
+  HUMAN_VERIFIED: "text-success",
+  REJECTED: "text-muted line-through",
+  EXPIRED: "text-muted",
+  RESOLVED: "text-success",
+  INCONCLUSIVE: "text-muted",
+};
+
+/** Descrição de uma linha do histórico de revisões, sem expor IDs de pessoas. */
+export function describeReview(
+  review: { reason: ReviewReason; decision: "APPROVE" | "REJECT" | null; reviewerId: string | null },
+  currentUserId: string,
+): string {
+  if (review.reason === "TTL") return "Expirou (validade vencida)";
+  if (review.reason === "CONFLICT") return "Enviada para revisão: contradiz evidência verificada";
+  const who = review.reviewerId === currentUserId ? "você" : "outro membro";
+  return review.decision === "APPROVE" ? `Aprovada por ${who}` : `Rejeitada por ${who}`;
 }

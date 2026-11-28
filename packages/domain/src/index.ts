@@ -52,3 +52,19 @@ export {
   type SignalCode,
   type SignalReading,
 } from "./signals.js";
+export {
+  PENDING_STATUSES,
+  REVIEW_DECISIONS,
+  REVIEW_NOTE_MAX_LENGTH,
+  REVIEW_REASONS,
+  canReviewStatus,
+  checkReview,
+  conflictsWithVerified,
+  effectiveStatus,
+  isValidEvidence,
+  reviewPrecision,
+  type ObservedSignal,
+  type ReviewCheck,
+  type ReviewDecision,
+  type ReviewReason,
+} from "./review.js";

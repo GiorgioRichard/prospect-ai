@@ -73,6 +73,7 @@ export const evidenceSchema = z.object({
   observedAt: z.iso.datetime(),
   expiresAt: z.iso.datetime().nullable(),
   jobId: z.uuid().nullable(),
+  verifiedAt: z.iso.datetime().nullable(),
 });
 export type Evidence = z.infer<typeof evidenceSchema>;
 

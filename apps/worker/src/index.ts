@@ -20,6 +20,7 @@ const worker = startWorker({
   retryBaseSeconds: config.WORKER_RETRY_BASE_SECONDS,
   auditFetcher: (url) => safeFetch(url, { userAgent: config.AUDIT_USER_AGENT }),
   auditDelayMs: config.AUDIT_DELAY_MS,
+  expiryIntervalMs: config.EVIDENCE_EXPIRY_INTERVAL_MS,
 });
 
 async function shutdown(signal: string): Promise<void> {
