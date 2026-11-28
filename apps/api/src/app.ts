@@ -9,6 +9,8 @@ import type { ApiError, HealthResponse } from "@prospect-ai/contracts";
 import type { PrismaClient } from "@prospect-ai/db";
 import { requireAuth, type TokenVerifier } from "./auth.js";
 import { HttpError } from "./http-error.js";
+import { createJobsRouter } from "./jobs.js";
+import { createLeadsRouter } from "./leads.js";
 import { createMunicipalitiesRouter } from "./municipalities.js";
 import { createProfilesRouter } from "./profiles.js";
 import { createWorkspacesRouter } from "./workspaces.js";
@@ -33,6 +35,7 @@ export function createApp(deps: AppDependencies): Express {
   const auth = requireAuth(deps.verifyToken);
   app.use("/v1/municipalities", auth, createMunicipalitiesRouter(deps.prisma));
   app.use("/v1/workspaces/:workspaceId/profiles", auth, createProfilesRouter(deps.prisma));
+  app.use("/v1/workspaces/:workspaceId", auth, createJobsRouter(deps.prisma), createLeadsRouter(deps.prisma));
   app.use("/v1/workspaces", auth, createWorkspacesRouter(deps.prisma));
 
   app.use((_req, _res, next) => {

@@ -1,24 +1,74 @@
-/**
- * Ciclo de vida do worker. Filas (Redis/BullMQ) entram no épico E04; por ora o processo
- * apenas sobe, mantém-se vivo e encerra de forma limpa.
- */
+import { randomUUID } from "node:crypto";
+import type { PrismaClient } from "@prospect-ai/db";
+import type { BusinessProvider } from "@prospect-ai/providers";
+import { claimJob, completeJob } from "./queue.js";
+import { runSearchJob, type SearchJobOutcome } from "./search-job.js";
+
+export interface WorkerDeps {
+  readonly prisma: PrismaClient;
+  readonly provider: BusinessProvider;
+  readonly pollMs: number;
+  readonly lockSeconds: number;
+  readonly retryBaseSeconds: number;
+  readonly log?: (message: string) => void;
+  readonly workerId?: string;
+}
+
 export interface WorkerHandle {
   isRunning(): boolean;
   stop(): Promise<void>;
 }
 
-export function startWorker(log: (message: string) => void = console.info): WorkerHandle {
+/** Reserva e executa um job, se houver. Retorna o resultado ou null quando a fila está vazia. */
+export async function processNextJob(deps: WorkerDeps & { workerId: string }): Promise<SearchJobOutcome | null> {
+  const job = await claimJob(deps.prisma, deps.workerId, deps.lockSeconds);
+  if (!job) return null;
+  if (job.type !== "OSM_SEARCH") {
+    await completeJob(deps.prisma, job.id, deps.workerId, "FAILED", null, [
+      { scope: "job", message: `Tipo de job desconhecido: ${job.type}` },
+    ]);
+    return "FAILED";
+  }
+  return runSearchJob(job, { ...deps, worker: deps.workerId });
+}
+
+/** Laço do worker: processa enquanto houver jobs; quando vazio, espera `pollMs`. */
+export function startWorker(deps: WorkerDeps): WorkerHandle {
+  const log = deps.log ?? console.info;
+  const workerId = deps.workerId ?? `worker-${randomUUID()}`;
   let running = true;
-  const keepAlive = setInterval(() => undefined, 60_000);
-  log("[worker] iniciado");
+  let wake: (() => void) | undefined;
+
+  const loop = (async () => {
+    log(`[worker] iniciado (${workerId})`);
+    while (running) {
+      let outcome: SearchJobOutcome | null = null;
+      try {
+        outcome = await processNextJob({ ...deps, workerId, log });
+        if (outcome) log(`[worker] job concluído: ${outcome}`);
+      } catch (err) {
+        log(`[worker] erro no laço: ${err instanceof Error ? err.name : typeof err}`);
+      }
+      if (outcome === null && running) {
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, deps.pollMs);
+          wake = () => {
+            clearTimeout(timer);
+            resolve();
+          };
+        });
+      }
+    }
+    log("[worker] encerrado");
+  })();
 
   return {
     isRunning: () => running,
     stop: async () => {
       if (!running) return;
       running = false;
-      clearInterval(keepAlive);
-      log("[worker] encerrado");
+      wake?.();
+      await loop;
     },
   };
 }

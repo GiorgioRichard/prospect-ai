@@ -161,3 +161,13 @@ describe("busca de municípios", () => {
     expect(code(await call("get", "/v1/municipalities?query=c", ownerA))).toBe("INVALID_INPUT");
   });
 });
+
+describe("consulta de municípios por código", () => {
+  it("devolve nomes por código IBGE e valida a lista", async () => {
+    const { items } = municipalityListSchema.parse(
+      (await call("get", `/v1/municipalities/lookup?ids=${SAO_PAULO},${CAMPINAS},${CAMPINAS}`, ownerA)).body,
+    );
+    expect(items.map((m) => m.name)).toEqual(["Campinas", "São Paulo"]);
+    expect(code(await call("get", "/v1/municipalities/lookup?ids=abc", ownerA))).toBe("INVALID_INPUT");
+  });
+});

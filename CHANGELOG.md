@@ -1,5 +1,17 @@
 # Changelog
 
+## Não lançado — E04a busca OSM, jobs e leads
+- ADR-007: fila de jobs no PostgreSQL (tabela `Job`) com funções `SECURITY DEFINER` mínimas para o worker; retries com backoff exponencial e jitter; FAILED ao esgotar tentativas (papel de DLQ); cancelamento; 1 job ativo por workspace (índice único parcial); idempotência por `Idempotency-Key` + hash do payload. pg-boss avaliado e descartado por exigir DDL em runtime (conflito com ADR-006).
+- Worker grava leads com `app.user_id` do criador do job (RLS aplicado; falha fechada se ele perder acesso).
+- `packages/providers`: cliente Overpass (município pelo código IBGE, tags do catálogo de nichos), uma consulta por vez, cache de 24h, timeout e classificação de erros transitórios; User-Agent identificável.
+- Deduplicação: mesma fonte+ID atualiza; mesmo domínio na cidade ou mesmo telefone junta (só preenche campos vazios); mesmo nome+cidade gera candidata a duplicata para revisão (E04b).
+- Leads ganham site/domínio, telefone E.164, e-mail comercial, endereço, município, coordenadas e CNPJ validado; fontes guardam licença (ODbL-1.0), job e tags permitidas (sem `operator`/`contact:mobile`).
+- Cobertura de campos por cidade e nicho em cada job (gate G2). Amostra real: 20 dentistas em Campinas — 25% com site, 55% com telefone, 70% com endereço, 0% com CNPJ; consulta levou ~80 s.
+- API: `POST /search-jobs`, `GET /jobs`, `GET /jobs/:id`, `POST /jobs/:id/cancel`, `GET/POST /leads`, `GET /municipalities/lookup`.
+- Web: Buscar empresas (por perfil), acompanhamento do job com atualização automática e cancelamento, Leads com filtros, paginação e atribuição do OpenStreetMap.
+- Bancos locais em UTC (bootstrap atualizado), alinhados ao Supabase e ao SRS.
+- Testes: 175 no total (domínio 43, banco 19, contratos 7, provedores 12, API 48, web 35, worker 11).
+
 ## Não lançado — E03 perfil comercial
 - Perfis comerciais por workspace (vários por workspace): nome, serviços, nichos e cidades; concorrência otimista com `expectedVersion` (409 em conflito).
 - Catálogos versionados no domínio: `services-v1` (9 serviços) e `niches-v1` (15 nichos com mapeamento para tags OSM; cobertura a validar no E04).

@@ -26,7 +26,13 @@ export function createApiClient(options: ApiClientOptions) {
   const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? 10_000;
 
-  async function request<T>(method: Method, path: string, schema: z.ZodType<T> | null, body?: unknown) {
+  async function request<T>(
+    method: Method,
+    path: string,
+    schema: z.ZodType<T> | null,
+    body?: unknown,
+    extraHeaders: Record<string, string> = {},
+  ) {
     let res: Response;
     try {
       res = await fetchImpl(new URL(path, options.baseUrl), {
@@ -35,6 +41,7 @@ export function createApiClient(options: ApiClientOptions) {
           Accept: "application/json",
           Authorization: `Bearer ${options.accessToken}`,
           ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+          ...extraHeaders,
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         cache: "no-store",
@@ -60,7 +67,8 @@ export function createApiClient(options: ApiClientOptions) {
 
   return {
     get: <T>(path: string, schema: z.ZodType<T>) => request("GET", path, schema),
-    post: <T>(path: string, schema: z.ZodType<T>, body: unknown) => request("POST", path, schema, body),
+    post: <T>(path: string, schema: z.ZodType<T>, body: unknown, headers?: Record<string, string>) =>
+      request("POST", path, schema, body, headers),
     patch: <T>(path: string, schema: z.ZodType<T>, body: unknown) => request("PATCH", path, schema, body),
     delete: (path: string) => request<null>("DELETE", path, null),
   };

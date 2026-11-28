@@ -1,9 +1,9 @@
 // Prisma 7: URL configurada em prisma.config.ts. RLS e funções do schema `app` estão nas migrações (ADR-006).
 generator client {
-  provider               = "prisma-client"
-  output                 = "../src/generated/prisma"
-  moduleFormat           = "esm"
-  importFileExtension    = "js"
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
 }
 
 datasource db {
@@ -18,13 +18,14 @@ enum Role {
 }
 
 model Organization {
-  id        String       @id @default(uuid()) @db.Uuid
+  id        String              @id @default(uuid()) @db.Uuid
   name      String
-  createdAt DateTime     @default(now())
-  updatedAt DateTime     @default(now()) @updatedAt
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @default(now()) @updatedAt
   members   Membership[]
   leads     Lead[]
   profiles  CommercialProfile[]
+  jobs      Job[]
 }
 
 /// Referência global (IBGE), somente leitura para a aplicação; sem tenant.
@@ -34,8 +35,12 @@ model Municipality {
   uf             String          @db.Char(2)
   nameNormalized String
   regions        ProfileRegion[]
+  leads          Lead[]
 
   @@index([uf])
+  /// O Prisma sempre gera DROP/CREATE deste índice em migrações novas (não compara a classe de operador):
+  /// remova esse par de linhas ao revisar cada migração gerada.
+  @@index([nameNormalized(ops: raw("text_pattern_ops"))], map: "Municipality_nameNormalized_prefix_idx")
 }
 
 /// Perfil comercial do workspace (SRS RF02). Códigos de serviço/nicho vêm dos catálogos do domínio.
@@ -81,19 +86,42 @@ model Membership {
 }
 
 model Lead {
-  id             String       @id @default(uuid()) @db.Uuid
-  organizationId String       @db.Uuid
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  id             String                   @id @default(uuid()) @db.Uuid
+  organizationId String                   @db.Uuid
+  organization   Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   name           String
-  stage          String       @default("NEW")
-  version        Int          @default(0)
-  createdAt      DateTime     @default(now())
+  /// Nome normalizado (domínio) para deduplicação por nome + cidade.
+  nameNormalized String
+  stage          String                   @default("NEW")
+  version        Int                      @default(0)
+  niche          String?
+  municipalityId Int?
+  municipality   Municipality?            @relation(fields: [municipalityId], references: [id])
+  website        String?
+  domain         String?
+  /// Telefone comercial em E.164.
+  phone          String?
+  email          String?
+  street         String?
+  houseNumber    String?
+  district       String?
+  postcode       String?
+  latitude       Float?
+  longitude      Float?
+  cnpj           String?                  @db.Char(14)
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @default(now()) @updatedAt
   evidences      Evidence[]
   sources        LeadSource[]
   events         LeadEvent[]
+  duplicateOf    LeadDuplicateCandidate[] @relation("candidateLead")
+  duplicates     LeadDuplicateCandidate[] @relation("existingLead")
 
   @@unique([organizationId, id])
   @@index([organizationId, stage, createdAt])
+  @@index([organizationId, domain])
+  @@index([organizationId, phone])
+  @@index([organizationId, nameNormalized, municipalityId])
 }
 
 model LeadSource {
@@ -103,9 +131,61 @@ model LeadSource {
   lead           Lead     @relation(fields: [organizationId, leadId], references: [organizationId, id], onDelete: Cascade)
   provider       String
   externalId     String
+  /// Licença do dado de origem (ex.: ODbL-1.0 para OpenStreetMap).
+  license        String?
+  /// Tags de origem permitidas (lista fechada no provedor; sem dados pessoais).
+  attributes     Json?
+  jobId          String?  @db.Uuid
   observedAt     DateTime @default(now())
 
   @@unique([organizationId, provider, externalId])
+}
+
+/// Fila de jobs por workspace (ADR-007). Transições do worker via funções app.*_job.
+model Job {
+  id              String       @id @default(uuid()) @db.Uuid
+  organizationId  String       @db.Uuid
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  type            String
+  status          String       @default("QUEUED")
+  idempotencyKey  String
+  payloadHash     String       @db.Char(64)
+  payload         Json
+  progress        Json         @default("{\"total\": 0, \"processed\": 0}")
+  result          Json?
+  errors          Json         @default("[]")
+  attempts        Int          @default(0)
+  maxAttempts     Int          @default(3)
+  runAfter        DateTime     @default(now())
+  lockedBy        String?
+  lockedUntil     DateTime?
+  cancelRequested Boolean      @default(false)
+  createdBy       String       @db.Uuid
+  createdAt       DateTime     @default(now())
+  startedAt       DateTime?
+  finishedAt      DateTime?
+  updatedAt       DateTime     @default(now()) @updatedAt
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, type, idempotencyKey])
+  @@index([status, runAfter])
+  @@index([organizationId, createdAt])
+}
+
+/// Possível duplicata (ex.: mesmo nome e cidade sem domínio/telefone em comum) para revisão humana.
+model LeadDuplicateCandidate {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  leadId         String   @db.Uuid
+  existingLeadId String   @db.Uuid
+  reason         String
+  status         String   @default("OPEN")
+  createdAt      DateTime @default(now())
+  lead           Lead     @relation("candidateLead", fields: [organizationId, leadId], references: [organizationId, id], onDelete: Cascade)
+  existingLead   Lead     @relation("existingLead", fields: [organizationId, existingLeadId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([organizationId, leadId, existingLeadId])
+  @@index([organizationId, status])
 }
 
 model Evidence {

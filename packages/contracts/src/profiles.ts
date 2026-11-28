@@ -1,17 +1,12 @@
 import { NICHE_CODES, SERVICE_CODES } from "@prospect-ai/domain";
 import { z } from "zod";
+import { uniqueArray } from "./arrays.js";
 
 export const serviceCodeSchema = z.enum(SERVICE_CODES);
 export const nicheCodeSchema = z.enum(NICHE_CODES);
 
-const municipalityIdSchema = z.number().int().min(1000000).max(9999999);
+export const municipalityIdSchema = z.number().int().min(1000000).max(9999999);
 
-function uniqueArray<T extends z.ZodType>(item: T, label: string) {
-  return z
-    .array(item)
-    .min(1, `Selecione ao menos um item em ${label}`)
-    .refine((values) => new Set(values).size === values.length, `Há itens repetidos em ${label}`);
-}
 
 export const municipalitySchema = z.object({
   id: municipalityIdSchema,
@@ -69,3 +64,12 @@ export const municipalitySearchQuerySchema = z.object({
 export type MunicipalitySearchQuery = z.infer<typeof municipalitySearchQuerySchema>;
 
 export const municipalityListSchema = z.object({ items: z.array(municipalitySchema) });
+
+/** `ids=3509502,3550308` (até 100 códigos IBGE). */
+export const municipalityLookupQuerySchema = z.object({
+  ids: z
+    .string()
+    .max(1000)
+    .transform((value) => [...new Set(value.split(",").map((v) => Number(v.trim())))])
+    .pipe(z.array(municipalityIdSchema).min(1).max(100)),
+});

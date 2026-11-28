@@ -4,13 +4,22 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
+    "dev": "tsx src/index.ts",
     "start": "node dist/index.js",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
   },
+  "dependencies": {
+    "@prospect-ai/contracts": "0.0.0",
+    "@prospect-ai/db": "0.0.0",
+    "@prospect-ai/domain": "0.0.0",
+    "@prospect-ai/providers": "0.0.0",
+    "zod": "4.6.7"
+  },
   "devDependencies": {
-    "tsx": "4.23.15"
+    "tsx": "4.23.15",
+    "pg": "8.23.1",
+    "@types/pg": "8.23.1"
   }
 }

@@ -21,6 +21,14 @@ export {
   type ServiceCode,
 } from "./catalog.js";
 export {
+  normalizeBrazilianPhone,
+  normalizeCnpj,
+  normalizeCompanyName,
+  normalizeEmail,
+  normalizeWebsite,
+  type NormalizedWebsite,
+} from "./normalize.js";
+export {
   ROLES,
   canManageMembers,
   canWrite,

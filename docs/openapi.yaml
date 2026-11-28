@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Prospect AI API
-  version: 0.3.0
+  version: 0.4.0
   description: >
-    Contratos v1 implementados até o E03 (perfil comercial). Fonte de verdade dos
+    Contratos v1 implementados até o E04a (busca OSM, jobs e leads). Fonte de verdade dos
     schemas: packages/contracts (Zod). Regras gerais em docs/API.md.
 servers:
   - url: http://localhost:4000
@@ -151,6 +151,156 @@ paths:
                 required: [items]
                 properties: { items: { type: array, items: { $ref: "#/components/schemas/Municipality" } } }
         "401": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/municipalities/lookup:
+    get:
+      summary: Nomes de municípios por código IBGE (até 100)
+      parameters:
+        - { name: ids, in: query, required: true, schema: { type: string, example: "3509502,3550308" } }
+      responses:
+        "200":
+          description: Municípios encontrados
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties: { items: { type: array, items: { $ref: "#/components/schemas/Municipality" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/search-jobs:
+    parameters: [{ $ref: "#/components/parameters/workspaceId" }]
+    post:
+      summary: Inicia busca de empresas no OpenStreetMap (OWNER/ADMIN/MEMBER); 1 job ativo por workspace
+      description: >
+        Mesma Idempotency-Key com o mesmo conteúdo (listas em qualquer ordem) devolve o mesmo job;
+        com outro conteúdo, 409. Já existindo job ativo no workspace, 409.
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 8, maxLength: 100, pattern: "^[A-Za-z0-9_-]+$" } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [municipalityIds, niches]
+              properties:
+                municipalityIds: { $ref: "#/components/schemas/MunicipalityIds" }
+                niches: { $ref: "#/components/schemas/NicheCodes" }
+                limit: { type: integer, minimum: 1, maximum: 1000, default: 200 }
+      responses:
+        "202":
+          description: Job na fila (ou o job existente da mesma chave)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/jobs:
+    parameters: [{ $ref: "#/components/parameters/workspaceId" }]
+    get:
+      summary: Jobs do workspace, mais recentes primeiro
+      parameters:
+        - { $ref: "#/components/parameters/cursor" }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        "200":
+          description: Página de jobs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Job" } }
+                  nextCursor: { type: [string, "null"] }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/jobs/{jobId}:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: Situação, progresso, resultado (com cobertura) e erros do job
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/jobs/{jobId}/cancel:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Cancela job na fila; em execução, o worker para entre uma parte e outra (OWNER/ADMIN/MEMBER)
+      responses:
+        "202":
+          description: Cancelamento aplicado ou solicitado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/leads:
+    parameters: [{ $ref: "#/components/parameters/workspaceId" }]
+    get:
+      summary: Lista leads (mais recentes primeiro) com filtros
+      parameters:
+        - { $ref: "#/components/parameters/cursor" }
+        - { $ref: "#/components/parameters/limit" }
+        - { name: stage, in: query, required: false, schema: { type: string } }
+        - { name: municipalityId, in: query, required: false, schema: { type: integer } }
+        - { name: niche, in: query, required: false, schema: { type: string } }
+        - { name: q, in: query, required: false, schema: { type: string, minLength: 2, maxLength: 100 } }
+      responses:
+        "200":
+          description: Página de leads
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Lead" } }
+                  nextCursor: { type: [string, "null"] }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Cria lead manual (OWNER/ADMIN/MEMBER); site, telefone e e-mail são normalizados
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 200 }
+                niche: { type: string }
+                municipalityId: { type: integer }
+                website: { type: string, maxLength: 2048 }
+                phone: { type: string, maxLength: 40 }
+                email: { type: string, maxLength: 254 }
+      responses:
+        "201":
+          description: Criado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Lead" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
   /v1/workspaces/{workspaceId}/profiles:
     parameters: [{ $ref: "#/components/parameters/workspaceId" }]
@@ -329,6 +479,86 @@ components:
         niches: { $ref: "#/components/schemas/NicheCodes" }
         regions: { type: array, items: { $ref: "#/components/schemas/Municipality" } }
         version: { type: integer, minimum: 0 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    Job:
+      type: object
+      required: [id, type, status, payload, progress, result, errors, attempts, cancelRequested, createdAt, startedAt, finishedAt]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [OSM_SEARCH] }
+        status: { type: string, enum: [QUEUED, RUNNING, SUCCEEDED, PARTIAL, FAILED, CANCELED] }
+        payload:
+          type: object
+          properties:
+            municipalityIds: { $ref: "#/components/schemas/MunicipalityIds" }
+            niches: { $ref: "#/components/schemas/NicheCodes" }
+            limit: { type: integer }
+        progress:
+          type: object
+          required: [total, processed]
+          properties: { total: { type: integer }, processed: { type: integer } }
+        result:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [created, updated, merged, duplicateCandidates, skipped, coverage]
+              properties:
+                created: { type: integer }
+                updated: { type: integer }
+                merged: { type: integer }
+                duplicateCandidates: { type: integer }
+                skipped: { type: integer }
+                coverage:
+                  type: array
+                  description: Cobertura de campos por cidade e nicho (gate G2)
+                  items:
+                    type: object
+                    required: [municipalityId, niche, found, withWebsite, withPhone, withAddress]
+                    properties:
+                      municipalityId: { type: integer }
+                      niche: { type: string }
+                      found: { type: integer }
+                      withWebsite: { type: integer }
+                      withPhone: { type: integer }
+                      withAddress: { type: integer }
+        errors:
+          type: array
+          items: { type: object, required: [scope, message], properties: { scope: { type: string }, message: { type: string } } }
+        attempts: { type: integer }
+        cancelRequested: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        startedAt: { type: [string, "null"], format: date-time }
+        finishedAt: { type: [string, "null"], format: date-time }
+    Lead:
+      type: object
+      required: [id, name, stage, niche, municipality, website, domain, phone, email, street, houseNumber, district, postcode, latitude, longitude, sources, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        stage: { type: string }
+        niche: { type: [string, "null"] }
+        municipality: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Municipality" }] }
+        website: { type: [string, "null"] }
+        domain: { type: [string, "null"] }
+        phone: { type: [string, "null"], description: E.164 }
+        email: { type: [string, "null"] }
+        street: { type: [string, "null"] }
+        houseNumber: { type: [string, "null"] }
+        district: { type: [string, "null"] }
+        postcode: { type: [string, "null"] }
+        latitude: { type: [number, "null"] }
+        longitude: { type: [number, "null"] }
+        sources:
+          type: array
+          items:
+            type: object
+            required: [provider, externalId, license, observedAt]
+            properties:
+              provider: { type: string, example: OSM }
+              externalId: { type: string, example: node/123 }
+              license: { type: [string, "null"], example: ODbL-1.0 }
+              observedAt: { type: string, format: date-time }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
     Error:
