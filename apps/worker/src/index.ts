@@ -1,10 +1,29 @@
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import { createPrismaClient } from "@prospect-ai/db";
+import { createOverpassClient } from "@prospect-ai/providers";
+import { loadWorkerConfig } from "./config.js";
 import { startWorker } from "./worker.js";
 
-const worker = startWorker();
+const rootEnv = resolve(import.meta.dirname, "../../../.env");
+if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
+
+const config = loadWorkerConfig(process.env);
+const prisma = createPrismaClient(config.APP_DATABASE_URL);
+const provider = createOverpassClient({ endpoint: config.OVERPASS_URL, userAgent: config.OVERPASS_USER_AGENT });
+
+const worker = startWorker({
+  prisma,
+  provider,
+  pollMs: config.WORKER_POLL_MS,
+  lockSeconds: config.WORKER_LOCK_SECONDS,
+  retryBaseSeconds: config.WORKER_RETRY_BASE_SECONDS,
+});
 
 async function shutdown(signal: string): Promise<void> {
-  console.info(`[worker] ${signal} recebido`);
+  console.info(`[worker] ${signal} recebido; terminando o job atual`);
   await worker.stop();
+  await prisma.$disconnect();
   process.exit(0);
 }
 

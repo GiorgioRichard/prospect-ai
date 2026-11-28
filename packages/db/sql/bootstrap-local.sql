@@ -15,3 +15,7 @@ WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'prospect_ai_dev') \
 
 SELECT 'CREATE DATABASE prospect_ai_test OWNER prospect_owner'
 WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'prospect_ai_test') \gexec
+
+-- Armazenamento em UTC (SRS; igual ao Supabase). O Prisma lê timestamp sem fuso como UTC.
+ALTER DATABASE prospect_ai_dev SET timezone TO 'UTC';
+ALTER DATABASE prospect_ai_test SET timezone TO 'UTC';

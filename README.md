@@ -1,6 +1,6 @@
 # Prospect AI — documentação de engenharia
 
-Versão 1.0.0 · 26/11/2026 · baseline proposta para aprovação. E01 (monorepo/CI), E02 (auth/workspace/RBAC), E02b (login na web) e E03 (perfil comercial) implementados; ver CHANGELOG.
+Versão 1.0.0 · 26/11/2026 · baseline proposta para aprovação. E01 (monorepo/CI), E02 (auth/workspace/RBAC), E02b (login na web), E03 (perfil comercial) e E04a (busca OSM, jobs e leads) implementados; ver CHANGELOG.
 
 ## Desenvolvimento local
 Requer Node.js 24+, npm 11+ e PostgreSQL 17.
@@ -16,6 +16,7 @@ npm install
 npm run check   # lint, typecheck, test (inclui RLS em PostgreSQL real) e build
 npm run dev -w @prospect-ai/api   # http://localhost:4000/health
 npm run dev -w @prospect-ai/web   # http://localhost:3000
+npm run dev -w @prospect-ai/worker   # processa a fila de jobs (busca no Overpass)
 ```
 
 Login local: o projeto Supabase precisa ter `http://localhost:3000/auth/callback` nos Redirect URLs. Com o template de e-mail padrão (PKCE), abra o link do e-mail no mesmo navegador em que pediu o acesso.

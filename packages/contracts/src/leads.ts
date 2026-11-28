@@ -1,0 +1,52 @@
+import { z } from "zod";
+import { municipalityIdSchema, municipalitySchema, nicheCodeSchema } from "./profiles.js";
+
+export const leadSourceSchema = z.object({
+  provider: z.string(),
+  externalId: z.string(),
+  license: z.string().nullable(),
+  observedAt: z.iso.datetime(),
+});
+export type LeadSource = z.infer<typeof leadSourceSchema>;
+
+export const leadSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  stage: z.string(),
+  niche: nicheCodeSchema.nullable(),
+  municipality: municipalitySchema.nullable(),
+  website: z.string().nullable(),
+  domain: z.string().nullable(),
+  phone: z.string().nullable(),
+  email: z.string().nullable(),
+  street: z.string().nullable(),
+  houseNumber: z.string().nullable(),
+  district: z.string().nullable(),
+  postcode: z.string().nullable(),
+  latitude: z.number().nullable(),
+  longitude: z.number().nullable(),
+  sources: z.array(leadSourceSchema),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export type Lead = z.infer<typeof leadSchema>;
+
+export const leadListQuerySchema = z.object({
+  cursor: z.string().min(1).max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  stage: z.string().min(1).max(40).optional(),
+  municipalityId: z.coerce.number().pipe(municipalityIdSchema).optional(),
+  niche: nicheCodeSchema.optional(),
+  q: z.string().trim().min(2).max(100).optional(),
+});
+export type LeadListQuery = z.infer<typeof leadListQuerySchema>;
+
+export const createLeadBodySchema = z.strictObject({
+  name: z.string().trim().min(1).max(200),
+  niche: nicheCodeSchema.optional(),
+  municipalityId: municipalityIdSchema.optional(),
+  website: z.string().trim().max(2048).optional(),
+  phone: z.string().trim().max(40).optional(),
+  email: z.string().trim().max(254).optional(),
+});
+export type CreateLeadBody = z.infer<typeof createLeadBodySchema>;

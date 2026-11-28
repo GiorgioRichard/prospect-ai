@@ -1,5 +1,9 @@
 import { Router } from "express";
-import { municipalitySearchQuerySchema, type Municipality } from "@prospect-ai/contracts";
+import {
+  municipalityLookupQuerySchema,
+  municipalitySearchQuerySchema,
+  type Municipality,
+} from "@prospect-ai/contracts";
 import { Prisma, withUserContext, type PrismaClient } from "@prospect-ai/db";
 import { normalizeSearchText } from "@prospect-ai/domain";
 import { getUserId } from "./auth.js";
@@ -12,6 +16,16 @@ function escapeLike(value: string): string {
 
 export function createMunicipalitiesRouter(prisma: PrismaClient): Router {
   const router = Router();
+
+  /** Nomes de municípios por código IBGE (ex.: exibir cidades de um job). */
+  router.get("/lookup", async (req, res) => {
+    const userId = getUserId(res);
+    const { ids } = parseInput(municipalityLookupQuerySchema, req.query);
+    const items = await withUserContext(prisma, userId, (tx) =>
+      tx.municipality.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, uf: true }, orderBy: { name: "asc" } }),
+    );
+    res.json({ items: items.map((m) => ({ ...m, uf: m.uf.trim() })) });
+  });
 
   /** Autocompletar: prefixo do nome primeiro, depois início de palavra. */
   router.get("/", async (req, res) => {

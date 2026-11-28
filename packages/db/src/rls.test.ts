@@ -45,7 +45,7 @@ beforeAll(async () => {
     [orgA, orgB, userA, userB, viewerA],
   );
   await owner.query(
-    `INSERT INTO "Lead" (id, "organizationId", name) VALUES ($1, $2, 'Lead A'), ($3, $4, 'Lead B')`,
+    `INSERT INTO "Lead" (id, "organizationId", name, "nameNormalized") VALUES ($1, $2, 'Lead A', 'lead a'), ($3, $4, 'Lead B', 'lead b')`,
     [leadA, orgA, leadB, orgB],
   );
 });
@@ -78,7 +78,7 @@ describe("RLS com app_user", () => {
   it("usuário A não insere lead no workspace B", async () => {
     await asUser(userA, (db) =>
       expectRlsError(
-        db.query(`INSERT INTO "Lead" (id, "organizationId", name) VALUES ($1, $2, 'x')`, [
+        db.query(`INSERT INTO "Lead" (id, "organizationId", name, "nameNormalized") VALUES ($1, $2, 'x', 'x')`, [
           randomUUID(),
           orgB,
         ]),
@@ -119,7 +119,7 @@ describe("RLS com app_user", () => {
     });
     await asUser(viewerA, (db) =>
       expectRlsError(
-        db.query(`INSERT INTO "Lead" (id, "organizationId", name) VALUES ($1, $2, 'x')`, [
+        db.query(`INSERT INTO "Lead" (id, "organizationId", name, "nameNormalized") VALUES ($1, $2, 'x', 'x')`, [
           randomUUID(),
           orgA,
         ]),
