@@ -17,13 +17,17 @@ import { createJobsRouter } from "./jobs.js";
 import { createLeadsRouter } from "./leads.js";
 import { createMunicipalitiesRouter } from "./municipalities.js";
 import { createPipelineRouter } from "./pipeline.js";
+import { createMessagesRouter } from "./messages.js";
 import { createProfilesRouter } from "./profiles.js";
+import { createSuppressionRouter } from "./suppression.js";
 import { createRadarRouter } from "./radar.js";
 import { createWorkspacesRouter } from "./workspaces.js";
 
 export interface AppDependencies {
   readonly verifyToken: TokenVerifier;
   readonly prisma: PrismaClient;
+  /** Chave do HMAC de supressão (ADR-009). */
+  readonly suppressionKey: string;
 }
 
 export function createApp(deps: AppDependencies): Express {
@@ -50,8 +54,10 @@ export function createApp(deps: AppDependencies): Express {
     createDuplicatesRouter(deps.prisma),
     createAuditsRouter(deps.prisma),
     createEvidencesRouter(deps.prisma),
-    createRadarRouter(deps.prisma),
+    createRadarRouter(deps.prisma, deps.suppressionKey),
     createPipelineRouter(deps.prisma),
+    createSuppressionRouter(deps.prisma, deps.suppressionKey),
+    createMessagesRouter(deps.prisma, deps.suppressionKey),
   );
   app.use("/v1/workspaces", auth, createWorkspacesRouter(deps.prisma));
 

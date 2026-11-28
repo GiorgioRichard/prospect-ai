@@ -53,6 +53,7 @@ describe("loadConfig", () => {
     APP_DATABASE_URL: "postgresql://app_user:x@localhost:5432/db",
     SUPABASE_JWT_ISSUER: "https://ref.supabase.co/auth/v1",
     SUPABASE_JWKS_URL: "https://ref.supabase.co/auth/v1/.well-known/jwks.json",
+    SUPPRESSION_HMAC_KEY: "k".repeat(32),
   };
 
   it("aplica padrões de porta e audience", () => {
@@ -64,6 +65,7 @@ describe("loadConfig", () => {
   it("rejeita porta inválida e variáveis ausentes sem expor valores", () => {
     expect(() => loadConfig({ ...valid, PORT: "abc" })).toThrow(/Configuração inválida/);
     expect(() => loadConfig({})).toThrow(/APP_DATABASE_URL/);
+    expect(() => loadConfig({ ...valid, SUPPRESSION_HMAC_KEY: "curta" })).toThrow(/SUPPRESSION_HMAC_KEY/);
     try {
       loadConfig({ ...valid, SUPABASE_JWKS_URL: "segredo-nao-url" });
     } catch (err) {

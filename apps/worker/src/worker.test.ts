@@ -71,7 +71,7 @@ async function getJob(id: string) {
 const leadCount = () => withUserContext(prisma, userId, (tx) => tx.lead.count());
 
 function deps(provider: BusinessProvider): WorkerDeps & { workerId: string } {
-  return { prisma, provider, pollMs: 50, lockSeconds: 60, retryBaseSeconds: 60, workerId: "worker-teste", auditFetcher: noFetch };
+  return { prisma, provider, pollMs: 50, lockSeconds: 60, retryBaseSeconds: 60, workerId: "worker-teste", suppressionKey: "test-suppression-key-0123456789abcdef", auditFetcher: noFetch };
 }
 
 beforeAll(async () => {

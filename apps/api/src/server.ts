@@ -12,7 +12,7 @@ const config = loadConfig(process.env);
 const prisma = createPrismaClient(config.databaseUrl);
 const verifyToken = createRemoteJwtVerifier(config.jwtIssuer, config.jwtAudience, config.jwksUrl);
 
-const server = createApp({ verifyToken, prisma }).listen(config.port, () => {
+const server = createApp({ verifyToken, prisma, suppressionKey: config.suppressionKey }).listen(config.port, () => {
   console.info(`[api] ouvindo na porta ${config.port}`);
 });
 

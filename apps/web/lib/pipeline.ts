@@ -1,5 +1,11 @@
 import type { LeadEvent } from "@prospect-ai/contracts";
-import { LOST_REASON_LABELS, STAGE_LABELS } from "@prospect-ai/domain";
+import {
+  LOST_REASON_LABELS,
+  MESSAGE_CHANNEL_LABELS,
+  STAGE_LABELS,
+  SUPPRESSION_REASON_LABELS,
+  type SuppressionReason,
+} from "@prospect-ai/domain";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -23,6 +29,10 @@ export function describeLeadEvent(event: LeadEvent, currentUserId: string): { ti
     }
     case "NOTE":
       return { title: `${who} anotou`, detail: event.payload.text };
+    case "MESSAGE_SENT":
+      return { title: `${who} confirmou o envio de mensagem por ${MESSAGE_CHANNEL_LABELS[event.payload.channel]}`, detail: null };
+    case "OPT_OUT":
+      return { title: `${who} registrou opt-out (${SUPPRESSION_REASON_LABELS[event.payload.reason as SuppressionReason] ?? event.payload.reason})`, detail: null };
     case "LEAD_MERGED":
       return { title: `${who} juntou com o duplicado “${event.payload.mergedName}”`, detail: null };
   }

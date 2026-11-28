@@ -3,6 +3,8 @@ import { z } from "zod";
 const configSchema = z.object({
   /** Role app_user (sujeita a RLS). */
   APP_DATABASE_URL: z.string().startsWith("postgresql://"),
+  /** Chave do HMAC de supressão (ADR-009); a mesma da API. */
+  SUPPRESSION_HMAC_KEY: z.string().min(32),
   OVERPASS_URL: z.url().default("https://overpass-api.de/api/interpreter"),
   OVERPASS_USER_AGENT: z
     .string()

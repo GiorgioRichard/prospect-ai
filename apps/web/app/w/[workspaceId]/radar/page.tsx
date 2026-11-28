@@ -285,7 +285,9 @@ export default async function RadarPage({
                     <p className="text-xs text-muted">{Math.round(item.coverage * 100)}% dos fatores conhecidos</p>
                   </td>
                   <td className={`px-3 py-3 ${item.intent === "NO_INTERACTION" ? "text-muted" : ""}`}>{INTENT_LABELS[item.intent]}</td>
-                  <td className="px-3 py-3">{ACTION_LABELS[item.action]}</td>
+                  <td className="px-3 py-3">
+                    {item.contactBlocked ? <span className="text-danger">Contato bloqueado (opt-out)</span> : ACTION_LABELS[item.action]}
+                  </td>
                   {writer ? (
                     <td className="px-3 py-3">
                       <p className="mb-1 text-xs text-muted">

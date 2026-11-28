@@ -70,6 +70,8 @@ export const radarItemSchema = serviceScoreSchema.extend({
   services: z.array(serviceScoreSchema),
   /** Intenção pela etapa atual do pipeline (interesse real só após interação registrada). */
   intent: z.enum(INTENT_LEVELS),
+  /** Contato suprimido (opt-out) depois do snapshot: não preparar contato. */
+  contactBlocked: z.boolean(),
   feedback: z.object({
     relevant: z.number().int().min(0),
     notRelevant: z.number().int().min(0),

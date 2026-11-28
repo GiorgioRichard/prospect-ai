@@ -16,6 +16,8 @@ export interface WorkerDeps {
   readonly retryBaseSeconds: number;
   readonly log?: (message: string) => void;
   readonly workerId?: string;
+  /** Chave do HMAC de supressão (ADR-009): radar exclui contatos com opt-out. */
+  readonly suppressionKey: string;
   /** Cliente HTTP seguro da auditoria (ADR-008). */
   readonly auditFetcher: Fetcher;
   readonly auditDelayMs?: number;

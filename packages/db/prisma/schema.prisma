@@ -86,6 +86,8 @@ model Membership {
   @@index([userId])
 }
 
+/// Índice "Lead_pipeline_idx" (organizationId, stage, updatedAt DESC, id DESC) existe só na migração do E08:
+/// remova o DROP INDEX dele ao revisar cada migração gerada.
 model Lead {
   id             String                   @id @default(uuid()) @db.Uuid
   organizationId String                   @db.Uuid
@@ -114,6 +116,8 @@ model Lead {
   updatedAt      DateTime                 @default(now()) @updatedAt
   evidences      Evidence[]
   radarItems     RadarItem[]
+  messages       Message[]
+  followUps      FollowUp[]
   sources        LeadSource[]
   events         LeadEvent[]
   duplicateOf    LeadDuplicateCandidate[] @relation("candidateLead")
@@ -253,13 +257,96 @@ model LeadEvent {
   @@index([organizationId, leadId, createdAt])
 }
 
+/// Opt-out por HMAC do contato normalizado (ADR-009); o contato em claro não é guardado.
 model Suppression {
   organizationId String   @db.Uuid
   channel        String
   contactHash    String
+  reason         String   @default("OPT_OUT_REQUEST")
+  createdBy      String?  @db.Uuid
   createdAt      DateTime @default(now())
 
   @@id([organizationId, channel, contactHash])
+}
+
+/// Template de mensagem (E09). O texto fica em versões imutáveis.
+model MessageTemplate {
+  id             String                   @id @default(uuid()) @db.Uuid
+  organizationId String                   @db.Uuid
+  name           String
+  channel        String
+  currentVersion Int                      @default(1)
+  archivedAt     DateTime?
+  createdBy      String                   @db.Uuid
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @default(now()) @updatedAt
+  versions       MessageTemplateVersion[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, name])
+}
+
+model MessageTemplateVersion {
+  id             String          @id @default(uuid()) @db.Uuid
+  organizationId String          @db.Uuid
+  templateId     String          @db.Uuid
+  template       MessageTemplate @relation(fields: [organizationId, templateId], references: [organizationId, id], onDelete: Cascade)
+  version        Int
+  subject        String?
+  body           String
+  createdBy      String          @db.Uuid
+  createdAt      DateTime        @default(now())
+  messages       Message[]
+
+  @@unique([organizationId, id])
+  @@unique([templateId, version])
+}
+
+/// Mensagem preparada para envio manual: rascunho, enviada (confirmada pela pessoa) ou descartada.
+model Message {
+  id                String                 @id @default(uuid()) @db.Uuid
+  organizationId    String                 @db.Uuid
+  leadId            String                 @db.Uuid
+  lead              Lead                   @relation(fields: [organizationId, leadId], references: [organizationId, id], onDelete: Cascade)
+  templateVersionId String                 @db.Uuid
+  templateVersion   MessageTemplateVersion @relation(fields: [organizationId, templateVersionId], references: [organizationId, id])
+  channel           String
+  recipient         String
+  subject           String?
+  body              String
+  status            String                 @default("DRAFT")
+  createdBy         String                 @db.Uuid
+  createdAt         DateTime               @default(now())
+  sentAt            DateTime?
+  confirmedBy       String?                @db.Uuid
+  confirmedAt       DateTime?
+  confirmKey        String?
+  followUps         FollowUp[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, confirmKey])
+  @@index([organizationId, status, createdAt])
+  @@index([organizationId, leadId, createdAt])
+}
+
+/// Lembrete de retorno (E09); cancelado quando o lead responde, fecha ou é suprimido.
+model FollowUp {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @db.Uuid
+  leadId         String    @db.Uuid
+  lead           Lead      @relation(fields: [organizationId, leadId], references: [organizationId, id], onDelete: Cascade)
+  messageId      String?   @db.Uuid
+  message        Message?  @relation(fields: [organizationId, messageId], references: [organizationId, id], onDelete: SetNull)
+  dueAt          DateTime
+  status         String    @default("PENDING")
+  note           String?
+  cancelReason   String?
+  createdBy      String    @db.Uuid
+  createdAt      DateTime  @default(now())
+  closedAt       DateTime?
+
+  @@index([organizationId, status, dueAt])
+  @@index([organizationId, leadId])
 }
 
 /// Execução do radar semanal (E07): uma por perfil e semana (segunda-feira, horário de São Paulo).

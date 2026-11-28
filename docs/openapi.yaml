@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Prospect AI API
-  version: 0.9.0
+  version: 0.10.0
   description: >
-    Contratos v1 implementados até o E08 (pipeline comercial). Fonte de verdade dos
+    Contratos v1 implementados até o E09 (supressão, mensagens e follow-ups). Fonte de verdade dos
     schemas: packages/contracts (Zod). Regras gerais em docs/API.md.
 servers:
   - url: http://localhost:4000
@@ -690,6 +690,180 @@ paths:
                               stageSince: { type: string, format: date-time }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/suppression:
+    parameters: [{ $ref: "#/components/parameters/workspaceId" }]
+    post:
+      summary: Suprime um contato avulso (HMAC do contato normalizado; ADR-009). OWNER/ADMIN/MEMBER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [channel, contact]
+              properties:
+                channel: { type: string, enum: [EMAIL, PHONE] }
+                contact: { type: string, description: E-mail ou telefone; só o HMAC é guardado }
+                reason: { type: string, enum: [OPT_OUT_REQUEST, LEGAL_REQUEST, WRONG_CONTACT, OTHER] }
+      responses:
+        "200": { description: Já estava suprimido }
+        "201": { description: "Suprimido: { created, suppression }" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/suppressions:
+    parameters: [{ $ref: "#/components/parameters/workspaceId" }]
+    get:
+      summary: Lista supressões sem o contato (canal, motivo, autor, data)
+      responses:
+        "200": { description: Página de supressões }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/leads/{leadId}/opt-out:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Opt-out do lead — suprime todos os contatos dele, cancela follow-ups e registra no histórico
+      responses:
+        "201": { description: "{ suppressed: true, channels }" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/leads/{leadId}/contact-status:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: Se algum contato atual do lead está suprimido
+      responses:
+        "200": { description: "{ suppressed, channels }" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/message-templates:
+    parameters: [{ $ref: "#/components/parameters/workspaceId" }]
+    get:
+      summary: Templates (versão atual) e campos disponíveis
+      responses:
+        "200": { description: "{ items, fields }" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Cria template (OWNER/ADMIN). Campos {{empresa}}, {{cidade}}, {{nicho}}, {{site}}, {{pontos_de_atencao}}; trechos [[ ]] opcionais
+      responses:
+        "201": { description: Template na versão 1 }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/message-templates/{templateId}:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: templateId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      summary: Edita (expectedVersion); mudar o texto cria nova versão imutável; pode arquivar
+      responses:
+        "200": { description: Template atualizado }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/leads/{leadId}/messages:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Prepara rascunho (templateId, templateVersion). Bloqueado (409) se o contato estiver suprimido; 422 com details.missing se faltar campo obrigatório
+      responses:
+        "201": { description: Rascunho com texto renderizado e composeUrl (mailto/wa.me) }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/messages:
+    parameters: [{ $ref: "#/components/parameters/workspaceId" }]
+    get:
+      summary: Mensagens (filtros status, leadId)
+      responses:
+        "200": { description: Página de mensagens }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/messages/{messageId}/confirm:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: messageId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Confirma o envio manual (Idempotency-Key obrigatório); registra no histórico, move Novo para Contatado e agenda follow-up opcional
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 8, maxLength: 100 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [channel]
+              properties:
+                channel: { type: string, enum: [EMAIL, WHATSAPP] }
+                sentAt: { type: string, format: date-time }
+                followUpAt: { type: [string, "null"], format: date-time }
+      responses:
+        "200": { description: Mensagem SENT (mesma chave devolve o mesmo resultado) }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/messages/{messageId}/discard:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: messageId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Descarta rascunho
+      responses:
+        "200": { description: Mensagem DISCARDED }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/follow-ups:
+    parameters: [{ $ref: "#/components/parameters/workspaceId" }]
+    get:
+      summary: Follow-ups (status, padrão PENDING; leadId) com indicação de atraso
+      responses:
+        "200": { description: "{ items }" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/leads/{leadId}/follow-ups:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Agenda follow-up (dueAt futuro, note); bloqueado se suprimido
+      responses:
+        "201": { description: Follow-up }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/follow-ups/{followUpId}:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: followUpId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      summary: Conclui ou cancela (status DONE | CANCELED)
+      responses:
+        "200": { description: Follow-up }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /v1/workspaces/{workspaceId}/duplicates:
     parameters: [{ $ref: "#/components/parameters/workspaceId" }]
     get:
@@ -922,7 +1096,7 @@ components:
       required: [id, type, actorId, payload, createdAt]
       properties:
         id: { type: string, format: uuid }
-        type: { type: string, enum: [STAGE_CHANGED, NOTE, LEAD_MERGED] }
+        type: { type: string, enum: [STAGE_CHANGED, NOTE, LEAD_MERGED, MESSAGE_SENT, OPT_OUT] }
         actorId: { type: [string, "null"], format: uuid }
         payload:
           type: object
