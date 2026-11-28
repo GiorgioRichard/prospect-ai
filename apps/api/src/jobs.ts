@@ -10,6 +10,8 @@ import {
   importJobPayloadSchema,
   jobErrorSchema,
   jobResultSchema,
+  radarJobPayloadSchema,
+  radarJobResultSchema,
   type CreateSearchJobBody,
   type Job,
   type Page,
@@ -66,7 +68,16 @@ export function toJob(row: JobRow): Job {
               return r.success ? r.data : null;
             })(),
           }
-        : { type: "OSM_SEARCH" as const, payload: createSearchJobBodySchema.parse(row.payload), result: leadResult() };
+        : row.type === "RADAR"
+          ? {
+              type: "RADAR" as const,
+              payload: radarJobPayloadSchema.parse(row.payload),
+              result: (() => {
+                const r = radarJobResultSchema.safeParse(row.result);
+                return r.success ? r.data : null;
+              })(),
+            }
+          : { type: "OSM_SEARCH" as const, payload: createSearchJobBodySchema.parse(row.payload), result: leadResult() };
   return {
     id: row.id,
     ...typed,
@@ -113,7 +124,7 @@ export async function createJobIdempotent(
     if (!isUniqueViolation(err)) throw err;
     const raced = await withUserContext(prisma, userId, findExisting);
     if (raced) return { job: raced, created: false };
-    throw new HttpError("CONFLICT", "Já existe uma busca, importação ou auditoria em andamento neste workspace. Aguarde ou cancele-a.");
+    throw new HttpError("CONFLICT", "Já existe uma busca, importação, auditoria ou radar em andamento neste workspace. Aguarde ou cancele-a.");
   });
   if (!outcome.created && outcome.job.payloadHash !== hash) {
     throw new HttpError("CONFLICT", "Idempotency-Key já usada com outros parâmetros");

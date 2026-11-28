@@ -22,11 +22,13 @@ export const JOB_TYPE_LABELS: Readonly<Record<Job["type"], string>> = {
   OSM_SEARCH: "Busca",
   CSV_IMPORT: "Importação",
   AUDIT: "Auditoria",
+  RADAR: "Radar",
 };
 
 /** Resumo de uma linha do resultado, conforme o tipo do job. */
 export function jobSummary(job: Job): string {
   if (!job.result) return "—";
   if (job.type === "AUDIT") return `${job.result.audited} auditados · ${job.result.inconclusive} inconclusivos`;
+  if (job.type === "RADAR") return `${job.result.items} no radar de ${job.result.candidates} avaliados`;
   return `${job.result.created} novos · ${job.result.updated + job.result.merged} atualizados`;
 }

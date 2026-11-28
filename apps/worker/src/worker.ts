@@ -4,6 +4,7 @@ import type { BusinessProvider, Fetcher } from "@prospect-ai/providers";
 import { runAuditJob } from "./audit-job.js";
 import { expireEvidences } from "./expiry.js";
 import { runImportJob } from "./import-job.js";
+import { enqueueWeeklyRadars, runRadarJob } from "./radar-job.js";
 import { claimJob, completeJob } from "./queue.js";
 import { runSearchJob, type SearchJobOutcome } from "./search-job.js";
 
@@ -20,6 +21,8 @@ export interface WorkerDeps {
   readonly auditDelayMs?: number;
   /** Intervalo da varredura de expiração de evidências (padrão 10 min; 0 desliga). */
   readonly expiryIntervalMs?: number;
+  /** Intervalo do agendamento do radar semanal (padrão 15 min; 0 desliga). */
+  readonly radarScheduleIntervalMs?: number;
 }
 
 export interface WorkerHandle {
@@ -34,6 +37,7 @@ export async function processNextJob(deps: WorkerDeps & { workerId: string }): P
   if (job.type === "OSM_SEARCH") return runSearchJob(job, { ...deps, worker: deps.workerId });
   if (job.type === "CSV_IMPORT") return runImportJob(job, { ...deps, worker: deps.workerId });
   if (job.type === "AUDIT") return runAuditJob(job, { ...deps, worker: deps.workerId });
+  if (job.type === "RADAR") return runRadarJob(job, { ...deps, worker: deps.workerId });
   await completeJob(deps.prisma, job.id, deps.workerId, "FAILED", null, [
     { scope: "job", message: `Tipo de job desconhecido: ${job.type}` },
   ]);
@@ -51,6 +55,8 @@ export function startWorker(deps: WorkerDeps): WorkerHandle {
     log(`[worker] iniciado (${workerId})`);
     const expiryIntervalMs = deps.expiryIntervalMs ?? 10 * 60 * 1000;
     let lastExpiry = 0;
+    const radarScheduleIntervalMs = deps.radarScheduleIntervalMs ?? 15 * 60 * 1000;
+    let lastRadarSchedule = 0;
     while (running) {
       if (expiryIntervalMs > 0 && Date.now() - lastExpiry >= expiryIntervalMs) {
         lastExpiry = Date.now();
@@ -59,6 +65,15 @@ export function startWorker(deps: WorkerDeps): WorkerHandle {
           if (expired > 0) log(`[worker] ${expired} evidências expiradas`);
         } catch (err) {
           log(`[worker] erro na expiração: ${err instanceof Error ? err.name : typeof err}`);
+        }
+      }
+      if (radarScheduleIntervalMs > 0 && Date.now() - lastRadarSchedule >= radarScheduleIntervalMs) {
+        lastRadarSchedule = Date.now();
+        try {
+          const created = await enqueueWeeklyRadars(deps.prisma);
+          if (created > 0) log(`[worker] ${created} radares semanais agendados`);
+        } catch (err) {
+          log(`[worker] erro no agendamento do radar: ${err instanceof Error ? err.name : typeof err}`);
         }
       }
       let outcome: SearchJobOutcome | null = null;

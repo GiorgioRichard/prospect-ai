@@ -1,5 +1,14 @@
 # Changelog
 
+## Não lançado — E07 score e radar semanal
+- Score v1 por serviço (score-v1-proposed, não calibrado) com fatores explicáveis: necessidade técnica pelos sinais relevantes do serviço, aderência ao perfil, canais públicos de contato, capacidade comercial sempre desconhecida (nunca inventada) e qualidade dos dados. Só evidências aprovadas e vigentes. Confiança separada (alta/média/baixa) e ação sugerida. Detalhes em docs/SCORING.md.
+- Radar semanal por perfil: job RADAR, leads do nicho e das cidades do perfil, melhor serviço por lead, desempate por pontos, confiança, atualidade e ID; snapshot imutável (RadarItem) com fatores, evidências usadas, versão do score e do perfil, até 200 itens. Recalcular a partir do snapshot reproduz o score.
+- Idempotência: uma execução por perfil e semana (segunda-feira, São Paulo). Agendamento no worker (app.enqueue_weekly_radars, a cada 15 min a partir de segunda 6h; RADAR_SCHEDULE_INTERVAL_MS) em nome de quem editou o perfil, se ainda tiver papel de escrita; o botão manual devolve a execução da semana se já existir.
+- Feedback relevante/não relevante por pessoa (substituível), sem alterar pesos. Intenção fica "sem interação registrada" até o CRM.
+- API: POST/GET /radar-runs, GET /radar-runs/:id, GET /radar-runs/:id/items (filtros classe, confiança, serviço, cidade), POST /radar-items/:id/feedback, GET /leads/:id/scores. OpenAPI 0.8.0.
+- Web: página Radar (perfil, semanas, filtros, fatores e evidências, ação sugerida, feedback) e score atual por serviço no detalhe do lead.
+- Testes: 344 no total (domínio 65, banco 35, contratos 7, provedores 95, API 76, web 41, worker 25).
+
 ## Não lançado — E06 revisão de evidências
 - Revisão humana: aprovar (HUMAN_VERIFIED) ou rejeitar (REJECTED, com nota obrigatória) por OWNER/ADMIN/MEMBER; decisão pode ser revista. Concorrência otimista (`expectedStatus`, 409) e só a observação mais recente de cada sinal é revisável. Inconclusivas e expiradas não são revisáveis: audite de novo.
 - Histórico só de acréscimo (`EvidenceReview`): quem, quando, de/para, motivo (HUMAN, TTL, CONFLICT) e nota. RLS permite apenas SELECT/INSERT; revisão humana sempre em nome de quem está logado.

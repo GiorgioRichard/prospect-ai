@@ -2,7 +2,7 @@
  * Score por serviço conforme docs/SCORING.md (versão inicial proposta, ainda não calibrada).
  * Não é probabilidade de compra. Fatores desconhecidos (null) não pontuam e reduzem a cobertura.
  */
-export const SCORE_METHODOLOGY_VERSION = "score-v0-proposed";
+export const SCORE_METHODOLOGY_VERSION = "score-v1-proposed";
 
 export const SCORE_FACTOR_WEIGHTS = {
   technicalNeed: 30,
