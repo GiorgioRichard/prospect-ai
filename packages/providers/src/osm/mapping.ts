@@ -30,11 +30,11 @@ export const overpassResponseSchema = z.object({
 export interface BusinessCandidate {
   readonly provider: string;
   readonly externalId: string;
-  readonly license: string;
+  readonly license: string | null;
   readonly name: string;
   readonly nameNormalized: string;
-  readonly niche: NicheCode;
-  readonly municipalityId: number;
+  readonly niche: NicheCode | null;
+  readonly municipalityId: number | null;
   readonly website: string | null;
   readonly domain: string | null;
   readonly phone: string | null;

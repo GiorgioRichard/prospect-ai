@@ -8,7 +8,7 @@ export const jobStatusSchema = z.enum(["QUEUED", "RUNNING", "SUCCEEDED", "PARTIA
 export type JobStatus = z.infer<typeof jobStatusSchema>;
 export const ACTIVE_JOB_STATUSES: readonly JobStatus[] = ["QUEUED", "RUNNING"];
 
-export const jobTypeSchema = z.enum(["OSM_SEARCH"]);
+export const jobTypeSchema = z.enum(["OSM_SEARCH", "CSV_IMPORT"]);
 export type JobType = z.infer<typeof jobTypeSchema>;
 
 /** Header Idempotency-Key (docs/API.md): obrigatório na criação de jobs. */
@@ -49,11 +49,50 @@ export type JobResult = z.infer<typeof jobResultSchema>;
 export const jobErrorSchema = z.object({ scope: z.string(), message: z.string() });
 export type JobError = z.infer<typeof jobErrorSchema>;
 
-export const jobSchema = z.object({
+/** Resumo de uma importação de CSV (o arquivo bruto não é guardado). */
+export const importJobPayloadSchema = z.object({
+  fileName: z.string().max(200),
+  fileHash: z.string().regex(/^[0-9a-f]{64}$/),
+  origin: z.string(),
+  encoding: z.enum(["utf-8", "windows-1252"]),
+  delimiter: z.enum([";", ","]),
+  totalRows: z.number().int().min(0),
+  validRows: z.number().int().min(0),
+  rejectedRows: z.number().int().min(0),
+  ignoredColumns: z.array(z.string()),
+  declaredBy: z.uuid(),
+  declaredAt: z.iso.datetime(),
+});
+export type ImportJobPayload = z.infer<typeof importJobPayloadSchema>;
+
+/** Declaração exigida no envio do CSV (docs/DATA-SOURCES.md). */
+export const importDeclarationSchema = z.object({
+  origin: z.string().trim().min(10, "Descreva a origem dos dados (mínimo 10 caracteres)").max(500),
+  authorized: z.literal("true", { error: "Confirme que tem autorização e base legal para usar os dados" }),
+});
+
+/** Linha validada e com cidade resolvida, entregue ao worker. */
+export const importInputRowSchema = z.object({
+  line: z.number().int().min(2),
+  name: z.string().min(1).max(200),
+  nameNormalized: z.string().min(1),
+  cnpj: z.string().regex(/^[0-9]{14}$/).nullable(),
+  website: z.string().nullable(),
+  domain: z.string().nullable(),
+  phone: z.string().nullable(),
+  email: z.string().nullable(),
+  street: z.string().nullable(),
+  houseNumber: z.string().nullable(),
+  district: z.string().nullable(),
+  postcode: z.string().nullable(),
+  municipalityId: municipalityIdSchema.nullable(),
+  niche: nicheCodeSchema.nullable(),
+});
+export type ImportInputRow = z.infer<typeof importInputRowSchema>;
+
+const jobBaseShape = {
   id: z.uuid(),
-  type: jobTypeSchema,
   status: jobStatusSchema,
-  payload: createSearchJobBodySchema,
   progress: z.object({ total: z.number().int().min(0), processed: z.number().int().min(0) }),
   result: jobResultSchema.nullable(),
   errors: z.array(jobErrorSchema),
@@ -62,5 +101,10 @@ export const jobSchema = z.object({
   createdAt: z.iso.datetime(),
   startedAt: z.iso.datetime().nullable(),
   finishedAt: z.iso.datetime().nullable(),
-});
+};
+
+export const jobSchema = z.discriminatedUnion("type", [
+  z.object({ ...jobBaseShape, type: z.literal("OSM_SEARCH"), payload: createSearchJobBodySchema }),
+  z.object({ ...jobBaseShape, type: z.literal("CSV_IMPORT"), payload: importJobPayloadSchema }),
+]);
 export type Job = z.infer<typeof jobSchema>;

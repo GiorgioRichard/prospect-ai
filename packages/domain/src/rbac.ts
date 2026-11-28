@@ -61,3 +61,8 @@ export function decideRemoveMember(removal: MemberRemoval): MembershipDecision {
   if (targetRole === "OWNER" && ownerCount <= 1) return LAST_OWNER;
   return ALLOWED;
 }
+
+/** Importação em massa traz responsabilidade pela origem dos dados: só OWNER e ADMIN (E04b). */
+export function canImportData(role: WorkspaceRole): boolean {
+  return role === "OWNER" || role === "ADMIN";
+}

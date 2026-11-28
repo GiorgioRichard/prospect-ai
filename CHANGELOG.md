@@ -1,5 +1,16 @@
 # Changelog
 
+## Não lançado — E04b importação de CSV e revisão de duplicatas
+- Importação de CSV (OWNER/ADMIN): até 5 MB e 10.000 linhas, UTF-8 ou Windows-1252, separador ; ou , detectado; colunas do modelo (nome obrigatória) e demais ignoradas e não guardadas; declaração de origem e autorização obrigatória; validação de CNPJ, site, telefone, e-mail, CEP, UF e cidade contra o IBGE.
+- Proteção contra CSV injection: células com fórmula são rejeitadas; o relatório de rejeitadas neutraliza valores perigosos ao abrir no Excel.
+- O arquivo bruto não é guardado: ficam hash, declaração, linhas válidas normalizadas (para o worker) e relatório de rejeitadas para download.
+- Job `CSV_IMPORT` na fila do ADR-007, em lotes com progresso e cancelamento; reimportar o mesmo dado atualiza em vez de duplicar.
+- Deduplicação ganha CNPJ válido como vínculo mais forte (todas as fontes).
+- Revisão de possíveis duplicatas (OWNER/ADMIN/MEMBER): juntar via função `app.merge_leads` (atômica; mantém o mais antigo, preenche vazios, move fontes/eventos/evidências, reaponta outras candidatas, registra `LEAD_MERGED`) ou descartar.
+- Web: Importar CSV (com modelo para baixar), resumo da importação na página do job, download das rejeitadas e tela de duplicatas lado a lado.
+- Correção: rotas internas do Next (`/_next/`, incluindo HMR) não passam mais pelo proxy de sessão.
+- Testes: 211 no total (domínio 43, banco 24, contratos 7, provedores 29, API 57, web 35, worker 16).
+
 ## Não lançado — E04a busca OSM, jobs e leads
 - ADR-007: fila de jobs no PostgreSQL (tabela `Job`) com funções `SECURITY DEFINER` mínimas para o worker; retries com backoff exponencial e jitter; FAILED ao esgotar tentativas (papel de DLQ); cancelamento; 1 job ativo por workspace (índice único parcial); idempotência por `Idempotency-Key` + hash do payload. pg-boss avaliado e descartado por exigir DDL em runtime (conflito com ADR-006).
 - Worker grava leads com `app.user_id` do criador do job (RLS aplicado; falha fechada se ele perder acesso).

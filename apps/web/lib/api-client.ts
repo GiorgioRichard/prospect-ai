@@ -58,7 +58,7 @@ export function createApiClient(options: ApiClientOptions) {
         : localError(res.status, "INTERNAL", "Resposta inesperada do servidor.");
     }
 
-    if (schema === null) return { ok: true, data: null } as ApiResult<T>;
+    if (schema === null || res.status === 204) return { ok: true, data: null } as ApiResult<T>;
     const parsed = schema.safeParse(await res.json().catch(() => undefined));
     return parsed.success
       ? ({ ok: true, data: parsed.data } as const)
@@ -71,6 +71,37 @@ export function createApiClient(options: ApiClientOptions) {
       request("POST", path, schema, body, headers),
     patch: <T>(path: string, schema: z.ZodType<T>, body: unknown) => request("PATCH", path, schema, body),
     delete: (path: string) => request<null>("DELETE", path, null),
+    /** Envio multipart (upload de arquivo). */
+    postForm: async <T>(path: string, schema: z.ZodType<T>, form: FormData, headers: Record<string, string> = {}) => {
+      let res: Response;
+      try {
+        res = await fetchImpl(new URL(path, options.baseUrl), {
+          method: "POST",
+          headers: { Accept: "application/json", Authorization: `Bearer ${options.accessToken}`, ...headers },
+          body: form,
+          cache: "no-store",
+          signal: AbortSignal.timeout(60_000),
+        });
+      } catch {
+        return localError(503, "PROVIDER_UNAVAILABLE", "Serviço indisponível. Tente novamente em instantes.");
+      }
+      const body: unknown = await res.json().catch(() => null);
+      if (!res.ok) {
+        const parsed = apiErrorSchema.safeParse(body);
+        return parsed.success
+          ? ({ ok: false, status: res.status, error: parsed.data } as const)
+          : localError(res.status, "INTERNAL", "Resposta inesperada do servidor.");
+      }
+      const parsed = schema.safeParse(body);
+      return parsed.success ? ({ ok: true, data: parsed.data } as const) : localError(502, "INTERNAL", "Resposta inesperada do servidor.");
+    },
+    /** Resposta bruta (ex.: download de CSV), para repassar ao navegador. */
+    raw: (path: string) =>
+      fetchImpl(new URL(path, options.baseUrl), {
+        headers: { Authorization: `Bearer ${options.accessToken}` },
+        cache: "no-store",
+        signal: AbortSignal.timeout(timeoutMs),
+      }),
   };
 }
 

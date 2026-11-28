@@ -24,7 +24,7 @@ import { parseInput } from "./validation.js";
 
 const workspaceParamsSchema = z.object({ workspaceId: z.uuid() });
 
-const LEAD_SELECT = {
+export const LEAD_SELECT = {
   id: true,
   name: true,
   stage: true,
@@ -69,7 +69,7 @@ interface LeadRow {
   sources: { provider: string; externalId: string; license: string | null; observedAt: Date }[];
 }
 
-function toLead(row: LeadRow): Lead {
+export function toLead(row: LeadRow): Lead {
   return {
     ...row,
     niche: row.niche as NicheCode | null,

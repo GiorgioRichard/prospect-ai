@@ -8,6 +8,10 @@ if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: {
+    // Upload de CSV de até 5 MB (E04b) + folga para o multipart.
+    serverActions: { bodySizeLimit: "6mb" },
+  },
   async headers() {
     return [
       {

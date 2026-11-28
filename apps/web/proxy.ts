@@ -61,7 +61,8 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     {
-      source: "/((?!_next/static|_next/image|favicon.ico).*)",
+      // Rotas internas do Next (estáticos, imagens, HMR) não passam pelo proxy de sessão/CSP.
+      source: "/((?!_next/|favicon.ico).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },

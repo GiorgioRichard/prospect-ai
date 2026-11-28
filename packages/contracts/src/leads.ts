@@ -50,3 +50,14 @@ export const createLeadBodySchema = z.strictObject({
   email: z.string().trim().max(254).optional(),
 });
 export type CreateLeadBody = z.infer<typeof createLeadBodySchema>;
+
+export const duplicateCandidateSchema = z.object({
+  id: z.uuid(),
+  reason: z.string(),
+  createdAt: z.iso.datetime(),
+  /** Lead mais recente (será removido ao juntar). */
+  lead: leadSchema,
+  /** Lead mais antigo (é mantido ao juntar). */
+  existingLead: leadSchema,
+});
+export type DuplicateCandidate = z.infer<typeof duplicateCandidateSchema>;

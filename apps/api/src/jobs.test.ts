@@ -70,7 +70,7 @@ describe("POST /search-jobs", () => {
     expect(res.status).toBe(202);
     const job = jobSchema.parse(res.body);
     expect(job).toMatchObject({ status: "QUEUED", type: "OSM_SEARCH", attempts: 0, result: null });
-    expect(job.payload.limit).toBe(200);
+    expect(job.type === "OSM_SEARCH" && job.payload.limit).toBe(200);
     await cancelActive(wsA, ownerA);
   });
 
