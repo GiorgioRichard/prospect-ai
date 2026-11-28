@@ -26,6 +26,7 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
 
   const isImport = job.type === "CSV_IMPORT";
   const isAudit = job.type === "AUDIT";
+  const isRadar = job.type === "RADAR";
 
   // Nomes das cidades para a tabela de cobertura (só buscas).
   const cityIds = job.type === "OSM_SEARCH" ? job.payload.municipalityIds.slice(0, 100) : [];
@@ -34,17 +35,22 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
     : null;
   const names = new Map(lookup?.ok ? lookup.data.items.map((m) => [m.id, `${m.name}/${m.uf}`] as const) : []);
   const cityName = (id: number) => names.get(id) ?? `IBGE ${id}`;
-  const unit = isImport ? "linhas válidas" : isAudit ? "sites" : "combinações de cidade e nicho";
+  const unit = isImport ? "linhas válidas" : isAudit ? "sites" : isRadar ? "leads avaliados" : "combinações de cidade e nicho";
   const progressText =
     job.progress.total > 0 ? `${job.progress.processed} de ${job.progress.total} ${unit}` : "Aguardando";
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
       <AutoRefresh active={active} />
-      <Link href={isImport || isAudit ? `${base}/leads` : `${base}/search`} className="text-sm text-primary underline">
-        {isImport || isAudit ? "← Leads" : "← Buscar empresas"}
+      <Link
+        href={isRadar ? `${base}/radar` : isImport || isAudit ? `${base}/leads` : `${base}/search`}
+        className="text-sm text-primary underline"
+      >
+        {isRadar ? "← Radar" : isImport || isAudit ? "← Leads" : "← Buscar empresas"}
       </Link>
-      <h1 className="text-2xl font-bold">{isImport ? "Importação de CSV" : isAudit ? "Auditoria de sites" : "Busca de empresas"}</h1>
+      <h1 className="text-2xl font-bold">
+        {isImport ? "Importação de CSV" : isAudit ? "Auditoria de sites" : isRadar ? "Radar semanal" : "Busca de empresas"}
+      </h1>
 
       <Card>
         <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
@@ -59,7 +65,7 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
               max={Math.max(job.progress.total, 1)}
               value={job.progress.processed}
               className="mr-2 align-middle"
-              aria-label={isImport ? "Progresso da importação" : isAudit ? "Progresso da auditoria" : "Progresso da busca"}
+              aria-label={isImport ? "Progresso da importação" : isAudit ? "Progresso da auditoria" : isRadar ? "Progresso do radar" : "Progresso da busca"}
             />
             {progressText}
           </dd>
@@ -75,6 +81,11 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
                   `${job.payload.leadIds.length} leads`
                 )}
               </dd>
+            </>
+          ) : job.type === "RADAR" ? (
+            <>
+              <dt className="text-muted">Semana</dt>
+              <dd>{new Date(`${job.payload.weekStart}T12:00:00Z`).toLocaleDateString("pt-BR", { timeZone: "UTC" })}</dd>
             </>
           ) : job.type === "OSM_SEARCH" ? (
             <>
@@ -132,7 +143,19 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
         </Card>
       ) : null}
 
-      {job.type !== "AUDIT" && job.result ? (
+      {job.type === "RADAR" && job.result ? (
+        <Card>
+          <h2 className="text-lg font-medium">Resultado</h2>
+          <p className="mt-2 text-sm">
+            {job.result.candidates} leads do perfil avaliados · {job.result.items} no radar
+          </p>
+          <Link href={`${base}/radar?run=${job.result.runId}`} className="mt-4 inline-block text-primary underline">
+            Abrir o radar
+          </Link>
+        </Card>
+      ) : null}
+
+      {(job.type === "OSM_SEARCH" || job.type === "CSV_IMPORT") && job.result ? (
         <Card>
           <h2 className="text-lg font-medium">Resultado</h2>
           <p className="mt-2 text-sm">

@@ -57,6 +57,7 @@ model CommercialProfile {
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @default(now()) @updatedAt
   regions        ProfileRegion[]
+  radarRuns      RadarRun[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, name])
@@ -112,6 +113,7 @@ model Lead {
   createdAt      DateTime                 @default(now())
   updatedAt      DateTime                 @default(now()) @updatedAt
   evidences      Evidence[]
+  radarItems     RadarItem[]
   sources        LeadSource[]
   events         LeadEvent[]
   duplicateOf    LeadDuplicateCandidate[] @relation("candidateLead")
@@ -169,6 +171,8 @@ model Job {
   startedAt       DateTime?
   finishedAt      DateTime?
   updatedAt       DateTime     @default(now()) @updatedAt
+
+  radarRuns       RadarRun[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, type, idempotencyKey])
@@ -256,4 +260,74 @@ model Suppression {
   createdAt      DateTime @default(now())
 
   @@id([organizationId, channel, contactHash])
+}
+
+/// Execução do radar semanal (E07): uma por perfil e semana (segunda-feira, horário de São Paulo).
+model RadarRun {
+  id                 String            @id @default(uuid()) @db.Uuid
+  organizationId     String            @db.Uuid
+  profileId          String            @db.Uuid
+  profile            CommercialProfile @relation(fields: [organizationId, profileId], references: [organizationId, id], onDelete: Cascade)
+  weekStart          DateTime          @db.Date
+  /// MANUAL (botão) ou SCHEDULED (worker na segunda às 6h).
+  trigger            String
+  jobId              String            @db.Uuid
+  job                Job               @relation(fields: [organizationId, jobId], references: [organizationId, id], onDelete: Cascade)
+  methodologyVersion String
+  /// Perfil usado no cálculo (serviços, nichos, cidades e versão), para reproduzir o resultado.
+  profileSnapshot    Json?
+  candidates         Int               @default(0)
+  itemCount          Int               @default(0)
+  createdBy          String            @db.Uuid
+  createdAt          DateTime          @default(now())
+  completedAt        DateTime?
+  items              RadarItem[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, profileId, weekStart])
+  @@index([organizationId, weekStart])
+}
+
+/// Snapshot imutável de um lead no radar: fatores, evidências e versão usados no cálculo.
+model RadarItem {
+  id               String          @id @default(uuid()) @db.Uuid
+  organizationId   String          @db.Uuid
+  runId            String          @db.Uuid
+  run              RadarRun        @relation(fields: [organizationId, runId], references: [organizationId, id], onDelete: Cascade)
+  leadId           String          @db.Uuid
+  lead             Lead            @relation(fields: [organizationId, leadId], references: [organizationId, id], onDelete: Cascade)
+  rank             Int
+  service          String
+  points           Int
+  scoreClass       String
+  coverage         Float
+  confidence       String
+  factors          Json
+  evidenceIds      String[]        @db.Uuid
+  action           String
+  latestEvidenceAt DateTime?
+  /// Score de todos os serviços do perfil para este lead (melhor primeiro).
+  services         Json
+  feedback         RadarFeedback[]
+
+  @@unique([organizationId, id])
+  @@unique([runId, leadId])
+  @@unique([runId, rank])
+  @@index([organizationId, runId, rank])
+}
+
+/// Feedback relevante/não relevante de cada pessoa; não altera pesos (SCORING.md).
+model RadarFeedback {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @db.Uuid
+  itemId         String    @db.Uuid
+  item           RadarItem @relation(fields: [organizationId, itemId], references: [organizationId, id], onDelete: Cascade)
+  userId         String    @db.Uuid
+  relevant       Boolean
+  note           String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @default(now()) @updatedAt
+
+  @@unique([itemId, userId])
+  @@index([organizationId, itemId])
 }

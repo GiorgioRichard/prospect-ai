@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Prospect AI API
-  version: 0.7.0
+  version: 0.8.0
   description: >
-    Contratos v1 implementados até o E06 (revisão de evidências). Fonte de verdade dos
+    Contratos v1 implementados até o E07 (score e radar semanal). Fonte de verdade dos
     schemas: packages/contracts (Zod). Regras gerais em docs/API.md.
 servers:
   - url: http://localhost:4000
@@ -485,6 +485,110 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error", description: Estado mudou ou há auditoria mais recente do mesmo sinal }
         "422": { $ref: "#/components/responses/Error", description: Sem nota na rejeição, inconclusiva/expirada ou mesma decisão }
+  /v1/workspaces/{workspaceId}/radar-runs:
+    parameters: [{ $ref: "#/components/parameters/workspaceId" }]
+    post:
+      summary: Gera o radar da semana atual do perfil (OWNER/ADMIN/MEMBER); idempotente por perfil e semana
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 8, maxLength: 100 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [profileId], properties: { profileId: { type: string, format: uuid } } }
+      responses:
+        "200": { description: Execução da semana já existia, content: { application/json: { schema: { $ref: "#/components/schemas/RadarRun" } } } }
+        "202": { description: Job RADAR na fila, content: { application/json: { schema: { $ref: "#/components/schemas/RadarRun" } } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error", description: Outro job ativo ou chave reutilizada }
+        "422": { $ref: "#/components/responses/Error" }
+    get:
+      summary: Execuções do radar (semana mais recente primeiro)
+      parameters:
+        - { name: profileId, in: query, schema: { type: string, format: uuid } }
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        "200":
+          description: Página de execuções
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/RadarRun" } }
+                  nextCursor: { type: [string, "null"] }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/radar-runs/{runId}:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: runId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: Uma execução do radar
+      responses:
+        "200": { description: Execução, content: { application/json: { schema: { $ref: "#/components/schemas/RadarRun" } } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/radar-runs/{runId}/items:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: runId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: Snapshot do radar em ordem, com filtros e feedback da equipe
+      parameters:
+        - { name: scoreClass, in: query, schema: { type: string, enum: [A, B, C] } }
+        - { name: confidence, in: query, schema: { type: string, enum: [HIGH, MEDIUM, LOW] } }
+        - { name: service, in: query, schema: { type: string } }
+        - { name: municipalityId, in: query, schema: { type: integer } }
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+      responses:
+        "200":
+          description: Itens por rank. Cada um traz o score do melhor serviço, services (todos os serviços), intent NO_INTERACTION e contagem de feedback.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items: { type: array, items: { type: object } }
+                  nextCursor: { type: [string, "null"] }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/radar-items/{itemId}/feedback:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Feedback relevante/não relevante (um por pessoa, substituível); não altera pesos
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [relevant]
+              properties: { relevant: { type: boolean }, note: { type: string, maxLength: 500 } }
+      responses:
+        "200": { description: "Contagem { relevant, notRelevant, mine }" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/leads/{leadId}/scores:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: Score atual do lead por perfil e serviço, recalculado na leitura com evidências válidas
+      responses:
+        "200": { description: "{ methodologyVersion, calculatedAt, profiles: [{ profileId, profileName, scores }] }" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /v1/workspaces/{workspaceId}/duplicates:
     parameters: [{ $ref: "#/components/parameters/workspaceId" }]
     get:
@@ -711,6 +815,22 @@ components:
         expiresAt: { type: [string, "null"], format: date-time }
         jobId: { type: [string, "null"], format: uuid }
         verifiedAt: { type: [string, "null"], format: date-time }
+    RadarRun:
+      type: object
+      required: [id, profileId, profileName, weekStart, trigger, status, jobId, methodologyVersion, candidates, itemCount, createdAt, completedAt]
+      properties:
+        id: { type: string, format: uuid }
+        profileId: { type: string, format: uuid }
+        profileName: { type: string }
+        weekStart: { type: string, format: date, description: Segunda-feira (horário de São Paulo) }
+        trigger: { type: string, enum: [MANUAL, SCHEDULED] }
+        status: { type: string, enum: [QUEUED, RUNNING, SUCCEEDED, PARTIAL, FAILED, CANCELED] }
+        jobId: { type: string, format: uuid }
+        methodologyVersion: { type: string, example: score-v1-proposed }
+        candidates: { type: integer }
+        itemCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+        completedAt: { type: [string, "null"], format: date-time }
     EvidenceReview:
       type: object
       required: [id, reason, decision, fromStatus, toStatus, note, reviewerId, createdAt]
@@ -810,7 +930,7 @@ components:
       required: [id, type, status, payload, progress, result, errors, attempts, cancelRequested, createdAt, startedAt, finishedAt]
       properties:
         id: { type: string, format: uuid }
-        type: { type: string, enum: [OSM_SEARCH, CSV_IMPORT, AUDIT], description: "CSV_IMPORT: payload é o resumo da importação. AUDIT: payload { leadIds } e result { audited, inconclusive, skippedNoWebsite, evidences, conflicts }" }
+        type: { type: string, enum: [OSM_SEARCH, CSV_IMPORT, AUDIT, RADAR], description: "CSV_IMPORT: payload é o resumo da importação. AUDIT: payload { leadIds } e result { audited, inconclusive, skippedNoWebsite, evidences, conflicts }. RADAR: payload { profileId, weekStart } e result { runId, candidates, items }" }
         status: { type: string, enum: [QUEUED, RUNNING, SUCCEEDED, PARTIAL, FAILED, CANCELED] }
         payload:
           type: object

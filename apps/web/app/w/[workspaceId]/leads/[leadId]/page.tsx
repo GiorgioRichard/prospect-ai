@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { leadDetailSchema, leadEvidenceHistorySchema, type EvidenceWithReviews } from "@prospect-ai/contracts";
-import { NICHES, SIGNAL_CODES, SIGNAL_LABELS, canReviewStatus, canWrite } from "@prospect-ai/domain";
+import { leadDetailSchema, leadEvidenceHistorySchema, leadScoresSchema, type EvidenceWithReviews } from "@prospect-ai/contracts";
+import { NICHES, SERVICE_LABELS, SIGNAL_CODES, SIGNAL_LABELS, canReviewStatus, canWrite } from "@prospect-ai/domain";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { Card } from "@/components/ui";
 import { READING_LABELS, STATUS_LABELS, STATUS_STYLES, describeEvidence, describeReview, readingOf } from "@/lib/evidence";
+import { ACTION_LABELS, CONFIDENCE_LABELS, CONFIDENCE_STYLES, FACTOR_LABELS, FACTOR_ORDER, formatFactor, scoreLabel } from "@/lib/radar";
 import { loadWorkspace } from "@/lib/workspace";
 import { ReviewForm } from "../../evidences/review-form";
 import { AuditLeadButton } from "../audit-buttons";
@@ -21,9 +22,10 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
   const { workspaceId, leadId } = await params;
   if (!z.uuid().safeParse(leadId).success) notFound();
   const { workspace, api, userId } = await loadWorkspace(workspaceId);
-  const [result, historyResult] = await Promise.all([
+  const [result, historyResult, scoresResult] = await Promise.all([
     api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}`, leadDetailSchema),
     api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}/evidences`, leadEvidenceHistorySchema),
+    api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}/scores`, leadScoresSchema),
   ]);
   if (!result.ok) {
     if (result.status === 404) notFound();
@@ -67,6 +69,54 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
           </dd>
         </dl>
       </Card>
+
+      {scoresResult.ok && scoresResult.data.profiles.length > 0 ? (
+        <Card>
+          <h2 className="text-lg font-medium">Score atual por serviço</h2>
+          <p className="mt-1 text-sm text-muted">
+            Recalculado agora com as evidências aprovadas e vigentes ({scoresResult.data.methodologyVersion}, pesos ainda não
+            calibrados). Indica necessidade e aderência observáveis, não interesse de compra.
+          </p>
+          {scoresResult.data.profiles.map((p) => (
+            <div key={p.profileId} className="mt-4 overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <caption className="pb-2 text-left font-medium">Perfil: {p.profileName}</caption>
+                <thead className="text-muted">
+                  <tr>
+                    <th scope="col" className="py-2 pr-4 font-medium">Serviço</th>
+                    <th scope="col" className="py-2 pr-4 font-medium">Score</th>
+                    <th scope="col" className="py-2 pr-4 font-medium">Confiança</th>
+                    <th scope="col" className="py-2 font-medium">Ação sugerida</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {p.scores.map((s) => (
+                    <tr key={s.service} className="border-t border-border align-top">
+                      <th scope="row" className="py-2 pr-4 font-normal">{SERVICE_LABELS[s.service]}</th>
+                      <td className="py-2 pr-4">
+                        {scoreLabel(s)}
+                        <details>
+                          <summary className="cursor-pointer text-xs text-primary">Fatores</summary>
+                          <ul className="mt-1 text-xs">
+                            {FACTOR_ORDER.map((f) => (
+                              <li key={f}>
+                                {FACTOR_LABELS[f]}: {formatFactor(s.factors[f])}
+                              </li>
+                            ))}
+                            <li className="text-muted">{s.evidenceIds.length} evidências aprovadas usadas</li>
+                          </ul>
+                        </details>
+                      </td>
+                      <td className={`py-2 pr-4 ${CONFIDENCE_STYLES[s.confidence]}`}>{CONFIDENCE_LABELS[s.confidence]}</td>
+                      <td className="py-2">{ACTION_LABELS[s.action]}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ))}
+        </Card>
+      ) : null}
 
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-4">
