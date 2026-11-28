@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { pageSchema, radarItemSchema, radarRunSchema } from "@prospect-ai/contracts";
-import { NICHES, SERVICE_CODES, SERVICE_LABELS, canWrite, type ServiceCode } from "@prospect-ai/domain";
+import { INTENT_LABELS, NICHES, SERVICE_CODES, SERVICE_LABELS, canWrite, type ServiceCode } from "@prospect-ai/domain";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Button, Card, inputStyles } from "@/components/ui";
@@ -284,7 +284,7 @@ export default async function RadarPage({
                     {CONFIDENCE_LABELS[item.confidence]}
                     <p className="text-xs text-muted">{Math.round(item.coverage * 100)}% dos fatores conhecidos</p>
                   </td>
-                  <td className="px-3 py-3 text-muted">Sem interação registrada</td>
+                  <td className={`px-3 py-3 ${item.intent === "NO_INTERACTION" ? "text-muted" : ""}`}>{INTENT_LABELS[item.intent]}</td>
                   <td className="px-3 py-3">{ACTION_LABELS[item.action]}</td>
                   {writer ? (
                     <td className="px-3 py-3">

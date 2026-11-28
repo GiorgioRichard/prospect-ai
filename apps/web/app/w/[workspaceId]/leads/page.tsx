@@ -1,6 +1,6 @@
 import { leadSchema, pageSchema } from "@prospect-ai/contracts";
 import { randomUUID } from "node:crypto";
-import { NICHES, NICHE_CODES, canImportData, canWrite } from "@prospect-ai/domain";
+import { NICHES, NICHE_CODES, PIPELINE_STAGES, STAGE_LABELS, canImportData, canWrite, isPipelineStage } from "@prospect-ai/domain";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, buttonStyles, inputStyles } from "@/components/ui";
@@ -25,9 +25,11 @@ export default async function LeadsPage({
   const filters = new URLSearchParams({ limit: "25" });
   const q = typeof sp["q"] === "string" ? sp["q"].trim() : "";
   const niche = typeof sp["niche"] === "string" && (NICHE_CODES as readonly string[]).includes(sp["niche"]) ? sp["niche"] : "";
+  const stage = typeof sp["stage"] === "string" && isPipelineStage(sp["stage"]) ? sp["stage"] : "";
   const cursor = typeof sp["cursor"] === "string" ? sp["cursor"] : "";
   if (q.length >= 2) filters.set("q", q);
   if (niche) filters.set("niche", niche);
+  if (stage) filters.set("stage", stage);
   if (cursor) filters.set("cursor", cursor);
 
   const result = await api.get(`/v1/workspaces/${workspace.id}/leads?${filters.toString()}`, pageSchema(leadSchema));
@@ -36,6 +38,7 @@ export default async function LeadsPage({
     const params = new URLSearchParams();
     if (q) params.set("q", q);
     if (niche) params.set("niche", niche);
+    if (stage) params.set("stage", stage);
     params.set("cursor", next);
     return `${base}?${params.toString()}`;
   };
@@ -80,6 +83,19 @@ export default async function LeadsPage({
             ))}
           </select>
         </div>
+        <div className="flex flex-col gap-2">
+          <label htmlFor="lead-stage" className="text-sm font-medium">
+            Etapa
+          </label>
+          <select id="lead-stage" name="stage" defaultValue={stage} className={`${inputStyles} w-48`}>
+            <option value="">Todas</option>
+            {PIPELINE_STAGES.map((code) => (
+              <option key={code} value={code}>
+                {STAGE_LABELS[code]}
+              </option>
+            ))}
+          </select>
+        </div>
         <button type="submit" className={buttonStyles.secondary}>
           Filtrar
         </button>
@@ -94,7 +110,7 @@ export default async function LeadsPage({
       ) : result.data.items.length === 0 ? (
         <Card>
           <p className="text-muted">
-            {q || niche ? "Nenhum lead encontrado com esses filtros." : "Nenhum lead ainda. Faça uma busca de empresas."}
+            {q || niche || stage ? "Nenhum lead encontrado com esses filtros." : "Nenhum lead ainda. Faça uma busca de empresas."}
           </p>
         </Card>
       ) : (
@@ -104,6 +120,7 @@ export default async function LeadsPage({
             <thead className="border-b border-border text-muted">
               <tr>
                 <th scope="col" className="px-4 py-3 font-medium">Empresa</th>
+                <th scope="col" className="px-4 py-3 font-medium">Etapa</th>
                 <th scope="col" className="px-4 py-3 font-medium">Nicho</th>
                 <th scope="col" className="px-4 py-3 font-medium">Cidade</th>
                 <th scope="col" className="px-4 py-3 font-medium">Site</th>
@@ -119,6 +136,7 @@ export default async function LeadsPage({
                       {lead.name}
                     </Link>
                   </td>
+                  <td className="px-4 py-3">{STAGE_LABELS[lead.stage]}</td>
                   <td className="px-4 py-3">{lead.niche ? NICHES[lead.niche].label : "—"}</td>
                   <td className="px-4 py-3">{lead.municipality ? `${lead.municipality.name}/${lead.municipality.uf}` : "—"}</td>
                   <td className="px-4 py-3">{lead.domain ?? "—"}</td>

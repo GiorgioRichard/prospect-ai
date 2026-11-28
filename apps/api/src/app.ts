@@ -16,6 +16,7 @@ import { createImportsRouter } from "./imports.js";
 import { createJobsRouter } from "./jobs.js";
 import { createLeadsRouter } from "./leads.js";
 import { createMunicipalitiesRouter } from "./municipalities.js";
+import { createPipelineRouter } from "./pipeline.js";
 import { createProfilesRouter } from "./profiles.js";
 import { createRadarRouter } from "./radar.js";
 import { createWorkspacesRouter } from "./workspaces.js";
@@ -50,6 +51,7 @@ export function createApp(deps: AppDependencies): Express {
     createAuditsRouter(deps.prisma),
     createEvidencesRouter(deps.prisma),
     createRadarRouter(deps.prisma),
+    createPipelineRouter(deps.prisma),
   );
   app.use("/v1/workspaces", auth, createWorkspacesRouter(deps.prisma));
 

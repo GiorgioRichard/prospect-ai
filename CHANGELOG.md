@@ -1,5 +1,14 @@
 # Changelog
 
+## Não lançado — E08 pipeline comercial
+- Etapas Novo, Contatado, Respondeu, Interessado, Prévia enviada, Em negociação, Cliente e Perdido (CHECK no banco). Movimento livre (pular, voltar, reabrir); Perdido exige motivo (sem resposta, sem interesse, sem orçamento, outro fornecedor, momento inadequado, outro com nota).
+- Mudança de etapa atômica com concorrência otimista: PATCH /leads/:id/stage com expectedVersion; versão desatualizada recebe 409 e duas mudanças simultâneas não se sobrescrevem (testado). Cada mudança registra autor, data, de/para, motivo e nota (RF08).
+- Histórico do lead só de acréscimo (LeadEvent sem UPDATE/DELETE para app_user, tipos válidos, evento sempre em nome de quem está logado); anotações livres.
+- Intenção no radar passa a refletir a etapa atual (sem interação, contatado, respondeu, interesse registrado, cliente, perdido); score continua sem inferir intenção.
+- API: PATCH /leads/:id/stage, POST /leads/:id/notes, GET /leads/:id/events, GET /pipeline; lead ganha version e stage tipado; filtro por etapa em GET /leads. OpenAPI 0.9.0.
+- Web: página Pipeline (colunas com contagem, tempo na etapa e "Mover para…" por teclado, sem arrastar), etapa/mover/anotação/linha do tempo no detalhe do lead, coluna e filtro de etapa em Leads.
+- Testes: 360 no total (domínio 70, banco 38, contratos 7, provedores 95, API 82, web 43, worker 25).
+
 ## Não lançado — E07 score e radar semanal
 - Score v1 por serviço (score-v1-proposed, não calibrado) com fatores explicáveis: necessidade técnica pelos sinais relevantes do serviço, aderência ao perfil, canais públicos de contato, capacidade comercial sempre desconhecida (nunca inventada) e qualidade dos dados. Só evidências aprovadas e vigentes. Confiança separada (alta/média/baixa) e ação sugerida. Detalhes em docs/SCORING.md.
 - Radar semanal por perfil: job RADAR, leads do nicho e das cidades do perfil, melhor serviço por lead, desempate por pontos, confiança, atualidade e ID; snapshot imutável (RadarItem) com fatores, evidências usadas, versão do score e do perfil, até 200 itens. Recalcular a partir do snapshot reproduz o score.

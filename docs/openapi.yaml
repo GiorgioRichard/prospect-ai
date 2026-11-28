@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Prospect AI API
-  version: 0.8.0
+  version: 0.9.0
   description: >
-    Contratos v1 implementados até o E07 (score e radar semanal). Fonte de verdade dos
+    Contratos v1 implementados até o E08 (pipeline comercial). Fonte de verdade dos
     schemas: packages/contracts (Zod). Regras gerais em docs/API.md.
 servers:
   - url: http://localhost:4000
@@ -589,6 +589,107 @@ paths:
         "200": { description: "{ methodologyVersion, calculatedAt, profiles: [{ profileId, profileName, scores }] }" }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/leads/{leadId}/stage:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      summary: Muda a etapa do lead (OWNER/ADMIN/MEMBER); registra autor, data, de/para, motivo e nota
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [stage, expectedVersion]
+              properties:
+                stage: { $ref: "#/components/schemas/PipelineStage" }
+                expectedVersion: { type: integer, minimum: 0, description: Versão que a pessoa via (concorrência otimista) }
+                lostReason: { type: string, enum: [NO_RESPONSE, NOT_INTERESTED, NO_BUDGET, CHOSE_COMPETITOR, BAD_TIMING, OTHER], description: Obrigatório (e só aceito) para LOST }
+                note: { type: string, maxLength: 1000, description: Obrigatória quando lostReason = OTHER }
+      responses:
+        "200": { description: Lead atualizado (version incrementada), content: { application/json: { schema: { $ref: "#/components/schemas/Lead" } } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error", description: Versão desatualizada (outra pessoa alterou) }
+        "422": { $ref: "#/components/responses/Error", description: Mesma etapa, motivo ausente ou indevido }
+  /v1/workspaces/{workspaceId}/leads/{leadId}/notes:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Anotação livre no histórico do lead (OWNER/ADMIN/MEMBER)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [text], properties: { text: { type: string, minLength: 1, maxLength: 1000 } } }
+      responses:
+        "201": { description: Evento NOTE, content: { application/json: { schema: { $ref: "#/components/schemas/LeadEvent" } } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/leads/{leadId}/events:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: Histórico do lead (mais recente primeiro); só de acréscimo
+      parameters:
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        "200":
+          description: Página de eventos
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/LeadEvent" } }
+                  nextCursor: { type: [string, "null"] }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/pipeline:
+    parameters: [{ $ref: "#/components/parameters/workspaceId" }]
+    get:
+      summary: Quadro do pipeline — contagem por etapa e os 25 leads mais recentes de cada coluna
+      responses:
+        "200":
+          description: Colunas na ordem das etapas
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [columns]
+                properties:
+                  columns:
+                    type: array
+                    items:
+                      type: object
+                      required: [stage, count, items]
+                      properties:
+                        stage: { $ref: "#/components/schemas/PipelineStage" }
+                        count: { type: integer }
+                        items:
+                          type: array
+                          items:
+                            type: object
+                            required: [id, name, stage, version, niche, municipality, stageSince]
+                            properties:
+                              id: { type: string, format: uuid }
+                              name: { type: string }
+                              stage: { $ref: "#/components/schemas/PipelineStage" }
+                              version: { type: integer }
+                              niche: { type: [string, "null"] }
+                              municipality: { type: [object, "null"] }
+                              stageSince: { type: string, format: date-time }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /v1/workspaces/{workspaceId}/duplicates:
     parameters: [{ $ref: "#/components/parameters/workspaceId" }]
     get:
@@ -815,6 +916,18 @@ components:
         expiresAt: { type: [string, "null"], format: date-time }
         jobId: { type: [string, "null"], format: uuid }
         verifiedAt: { type: [string, "null"], format: date-time }
+    PipelineStage: { type: string, enum: [NEW, CONTACTED, REPLIED, INTERESTED, PREVIEW_SENT, NEGOTIATING, WON, LOST] }
+    LeadEvent:
+      type: object
+      required: [id, type, actorId, payload, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [STAGE_CHANGED, NOTE, LEAD_MERGED] }
+        actorId: { type: [string, "null"], format: uuid }
+        payload:
+          type: object
+          description: "STAGE_CHANGED: { from, to, lostReason, note }. NOTE: { text }. LEAD_MERGED: { mergedLeadId, mergedName, reason }"
+        createdAt: { type: string, format: date-time }
     RadarRun:
       type: object
       required: [id, profileId, profileName, weekStart, trigger, status, jobId, methodologyVersion, candidates, itemCount, createdAt, completedAt]
@@ -976,11 +1089,12 @@ components:
         finishedAt: { type: [string, "null"], format: date-time }
     Lead:
       type: object
-      required: [id, name, stage, niche, municipality, website, domain, phone, email, street, houseNumber, district, postcode, latitude, longitude, sources, createdAt, updatedAt]
+      required: [id, name, stage, version, niche, municipality, website, domain, phone, email, street, houseNumber, district, postcode, latitude, longitude, sources, createdAt, updatedAt]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
-        stage: { type: string }
+        stage: { $ref: "#/components/schemas/PipelineStage" }
+        version: { type: integer, minimum: 0 }
         niche: { type: [string, "null"] }
         municipality: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Municipality" }] }
         website: { type: [string, "null"] }

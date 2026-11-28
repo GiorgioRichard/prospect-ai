@@ -89,3 +89,19 @@ export {
   type SuggestedAction,
   type ValidEvidence,
 } from "./radar.js";
+export {
+  INTENT_LABELS,
+  INTENT_LEVELS,
+  LOST_REASONS,
+  LOST_REASON_LABELS,
+  PIPELINE_NOTE_MAX_LENGTH,
+  PIPELINE_STAGES,
+  STAGE_LABELS,
+  checkStageChange,
+  intentFromStage,
+  isPipelineStage,
+  type IntentLevel,
+  type LostReason,
+  type PipelineStage,
+  type StageChangeCheck,
+} from "./pipeline.js";

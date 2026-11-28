@@ -16,6 +16,7 @@ import {
   normalizeEmail,
   normalizeWebsite,
   type NicheCode,
+  type PipelineStage,
 } from "@prospect-ai/domain";
 import { getUserId } from "./auth.js";
 import { EVIDENCE_SELECT, toEvidence } from "./evidences.js";
@@ -31,6 +32,7 @@ export const LEAD_SELECT = {
   id: true,
   name: true,
   stage: true,
+  version: true,
   niche: true,
   website: true,
   domain: true,
@@ -55,6 +57,7 @@ interface LeadRow {
   id: string;
   name: string;
   stage: string;
+  version: number;
   niche: string | null;
   website: string | null;
   domain: string | null;
@@ -75,6 +78,7 @@ interface LeadRow {
 export function toLead(row: LeadRow): Lead {
   return {
     ...row,
+    stage: row.stage as PipelineStage,
     niche: row.niche as NicheCode | null,
     municipality: row.municipality ? { ...row.municipality, uf: row.municipality.uf.trim() } : null,
     sources: row.sources.map((s) => ({ ...s, observedAt: s.observedAt.toISOString() })),
