@@ -25,7 +25,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   return (
     <div>
       <dt className="text-sm text-muted">{label}</dt>
-      <dd className="text-xl font-bold">{value}</dd>
+      <dd className="text-lg font-semibold tracking-tight">{value}</dd>
       {hint ? <dd className="text-xs text-muted">{hint}</dd> : null}
     </div>
   );
@@ -52,7 +52,7 @@ export default async function PilotPage({ params }: { params: Promise<{ workspac
   return (
     <div className="flex max-w-6xl flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-bold">Piloto</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">Piloto</h1>
         <p className="mt-1 text-sm text-muted">
           Métricas do PRD calculadas a partir dos dados do workspace, sem promessa de conversão. Se um gate falha, não se avança pelo
           calendário (ROADMAP).
@@ -62,7 +62,7 @@ export default async function PilotPage({ params }: { params: Promise<{ workspac
       {!plan || !active ? (
         manager ? (
           <Card>
-            <h2 className="mb-4 text-lg font-medium">{plan ? "Novo piloto" : "Criar o piloto"}</h2>
+            <h2 className="mb-4 text-base font-semibold tracking-tight">{plan ? "Novo piloto" : "Criar o piloto"}</h2>
             <CreatePilotForm workspaceId={workspace.id} today={today} />
           </Card>
         ) : !plan ? (
@@ -76,7 +76,7 @@ export default async function PilotPage({ params }: { params: Promise<{ workspac
         <>
           <Card>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-lg font-medium">
+              <h2 className="text-base font-semibold tracking-tight">
                 {plan.name} <span className="text-sm font-normal text-muted">· {active ? "em andamento" : "encerrado"}</span>
               </h2>
               <a href={`/w/${workspace.id}/pilot/${plan.id}/metrics.csv`} className="text-sm text-primary underline">
@@ -108,7 +108,7 @@ export default async function PilotPage({ params }: { params: Promise<{ workspac
           </Card>
 
           <Card>
-            <h2 className="text-lg font-medium">Funil</h2>
+            <h2 className="text-base font-semibold tracking-tight">Funil</h2>
             <dl className="mt-3 grid grid-cols-3 gap-4 sm:grid-cols-6">
               <Stat label="Empresas" value={String(metrics.funnel.companies)} />
               <Stat label="Contatadas" value={String(metrics.funnel.contacted)} />
@@ -131,8 +131,8 @@ export default async function PilotPage({ params }: { params: Promise<{ workspac
           </Card>
 
           <Card>
-            <h2 className="text-lg font-medium">Cobertura de campos e fontes</h2>
-            <div className="mt-3 overflow-x-auto">
+            <h2 className="text-base font-semibold tracking-tight">Cobertura de campos e fontes</h2>
+            <div tabIndex={0} className="mt-3 overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <caption className="sr-only">Cobertura de campos por segmento</caption>
                 <thead className="text-muted">
@@ -168,7 +168,7 @@ export default async function PilotPage({ params }: { params: Promise<{ workspac
           </Card>
 
           <Card>
-            <h2 className="text-lg font-medium">Custos</h2>
+            <h2 className="text-base font-semibold tracking-tight">Custos</h2>
             {active && manager ? (
               <div className="mt-3">
                 <AddCostForm workspaceId={workspace.id} planId={plan.id} today={today} />
@@ -197,7 +197,7 @@ export default async function PilotPage({ params }: { params: Promise<{ workspac
           </Card>
 
           <Card>
-            <h2 className="text-lg font-medium">Gates</h2>
+            <h2 className="text-base font-semibold tracking-tight">Gates</h2>
             <ul className="mt-3 flex flex-col gap-4">
               {gates.map((g) => (
                 <li key={g.gate} className="border-t border-border pt-3 text-sm">
@@ -237,7 +237,7 @@ export default async function PilotPage({ params }: { params: Promise<{ workspac
           </Card>
 
           <Card>
-            <h2 className="text-lg font-medium">Decisão go/no-go</h2>
+            <h2 className="text-base font-semibold tracking-tight">Decisão go/no-go</h2>
             {decision ? (
               <div className="mt-2 text-sm">
                 <p>

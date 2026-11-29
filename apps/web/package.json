@@ -8,21 +8,22 @@
     "start": "next start",
     "build": "next build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
-    "@phosphor-icons/react": "2.1.10",
     "@prospect-ai/contracts": "0.0.0",
     "@prospect-ai/domain": "0.0.0",
+    "@prospect-ai/providers": "0.0.0",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.119.2",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "zod": "4.6.7",
-    "@prospect-ai/providers": "0.0.0"
+    "zod": "4.6.7"
   },
   "devDependencies": {
+    "@iconify-json/line-md": "1.2.16",
     "@tailwindcss/postcss": "4.3.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",

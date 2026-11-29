@@ -127,6 +127,28 @@ describe("RLS com app_user", () => {
     );
   });
 
+  it("listas de workspaces das policies (ADR-011): só os do usuário, vazias sem usuário", async () => {
+    const lists = (db: pg.Client) =>
+      db.query<{ member: string[]; writer: string[] }>(
+        `SELECT app.member_org_ids()::text[] AS member, app.role_org_ids('{OWNER,ADMIN,MEMBER}')::text[] AS writer`,
+      );
+    await asUser(null, async (db) => expect((await lists(db)).rows[0]).toEqual({ member: [], writer: [] }));
+    await asUser(userA, async (db) => expect((await lists(db)).rows[0]).toEqual({ member: [orgA], writer: [orgA] }));
+    await asUser(viewerA, async (db) => expect((await lists(db)).rows[0]).toEqual({ member: [orgA], writer: [] }));
+  });
+
+  it("nenhuma policy chama função de associação por linha (ADR-011)", async () => {
+    const { rows } = await owner.query<{ name: string; expr: string }>(
+      `SELECT tablename || '.' || policyname AS name, coalesce(qual, '') || ' ' || coalesce(with_check, '') AS expr
+         FROM pg_policies WHERE schemaname = 'public'`,
+    );
+    expect(rows.length).toBeGreaterThan(70);
+    const perRow = rows.filter(
+      (r) => /app\.(is_member|has_role)\(/.test(r.expr) || /(?<!SELECT )app\.current_user_id\(\)/.test(r.expr),
+    );
+    expect(perRow.map((r) => r.name)).toEqual([]);
+  });
+
   it("app_user não acessa a tabela de migrações", async () => {
     await asUser(userA, (db) => expectRlsError(db.query(`SELECT 1 FROM "_prisma_migrations"`)));
   });

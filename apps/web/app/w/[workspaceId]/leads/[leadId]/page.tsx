@@ -15,10 +15,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { Card } from "@/components/ui";
+import { Icon } from "@/components/icons/icon";
+import { Card, IconChip, StatusPill } from "@/components/ui";
 import { READING_LABELS, STATUS_LABELS, STATUS_STYLES, describeEvidence, describeReview, readingOf } from "@/lib/evidence";
 import { ACTION_LABELS, CONFIDENCE_LABELS, CONFIDENCE_STYLES, FACTOR_LABELS, FACTOR_ORDER, formatFactor, scoreLabel } from "@/lib/radar";
-import { describeLeadEvent } from "@/lib/pipeline";
+import { STAGE_TONES, describeLeadEvent } from "@/lib/pipeline";
 import { loadWorkspace } from "@/lib/workspace";
 import { ReviewForm } from "../../evidences/review-form";
 import { OptOutForm, PrepareMessageForm, ScheduleFollowUpForm } from "../../messages/message-forms";
@@ -64,31 +65,61 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
 
   return (
     <div className="flex max-w-5xl flex-col gap-6">
-      <Link href={`/w/${workspace.id}/leads`} className="text-sm text-primary underline">
-        ← Leads
+      <Link
+        href={`/w/${workspace.id}/leads`}
+        className="inline-flex w-fit items-center gap-1.5 text-sm text-muted hover:text-text"
+      >
+        <Icon name="arrowLeft" size={16} /> Leads
       </Link>
-      <h1 className="text-2xl font-bold">{lead.name}</h1>
+      <header className="flex flex-wrap items-center gap-4">
+        <span
+          aria-hidden
+          className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-base font-semibold text-primary"
+        >
+          {lead.name
+            .split(/\s+/)
+            .filter((w) => w.length > 2)
+            .slice(0, 2)
+            .map((w) => w[0]?.toUpperCase() ?? "")
+            .join("")}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">{lead.name}</h1>
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
+            <StatusPill tone={STAGE_TONES[lead.stage]}>{STAGE_LABELS[lead.stage]}</StatusPill>
+            {[lead.niche ? NICHES[lead.niche].label : null, lead.municipality ? `${lead.municipality.name}/${lead.municipality.uf}` : null]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </div>
+      </header>
 
       <Card>
-        <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
-          <dt className="text-muted">Nicho</dt>
-          <dd>{lead.niche ? NICHES[lead.niche].label : "—"}</dd>
-          <dt className="text-muted">Cidade</dt>
-          <dd>{lead.municipality ? `${lead.municipality.name}/${lead.municipality.uf}` : "—"}</dd>
-          <dt className="text-muted">Site</dt>
-          <dd className="break-all">{lead.website ?? "—"}</dd>
-          <dt className="text-muted">Telefone</dt>
-          <dd>{lead.phone ?? "—"}</dd>
-          <dt className="text-muted">E-mail</dt>
-          <dd>{lead.email ?? "—"}</dd>
-          <dt className="text-muted">Endereço</dt>
-          <dd>{address || "—"}</dd>
-          <dt className="text-muted">Fontes</dt>
-          <dd>
-            {lead.sources
-              .map((s) => `${SOURCE_LABELS[s.provider] ?? s.provider}${s.license ? ` (${s.license})` : ""}`)
-              .join(", ") || "—"}
-          </dd>
+        <dl className="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+          {(
+            [
+              ["externalLink", "Site", lead.website],
+              ["phone", "Telefone", lead.phone],
+              ["email", "E-mail", lead.email],
+              ["mapMarker", "Endereço", address || null],
+              ["leads", "Nicho", lead.niche ? NICHES[lead.niche].label : null],
+              [
+                "list",
+                "Fontes",
+                lead.sources
+                  .map((s) => `${SOURCE_LABELS[s.provider] ?? s.provider}${s.license ? ` (${s.license})` : ""}`)
+                  .join(", ") || null,
+              ],
+            ] as const
+          ).map(([icon, label, value]) => (
+            <div key={label} className="min-w-0">
+              <dt className="flex items-center gap-2 text-xs text-muted">
+                <IconChip name={icon} tone="neutral" size="sm" />
+                {label}
+              </dt>
+              <dd className="mt-1 break-all pl-9">{value ?? "—"}</dd>
+            </div>
+          ))}
         </dl>
       </Card>
 
@@ -96,7 +127,7 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
         <div id="diagnostico" className="flex flex-col gap-4">
           <AutoRefresh active={Boolean(diagnostic?.versions.some((v) => v.status === "PENDING"))} />
           <div>
-            <h2 className="text-lg font-medium">Diagnóstico em PDF</h2>
+            <h2 className="text-base font-semibold tracking-tight">Diagnóstico em PDF</h2>
             <p className="mt-1 text-sm text-muted">
               Só entram evidências aprovadas e dentro da validade, com fonte e data. Cada versão é imutável; para corrigir, gere outra.
             </p>
@@ -177,7 +208,7 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
       </Card>
 
       <Card>
-        <h2 className="text-lg font-medium">Contato</h2>
+        <h2 className="text-base font-semibold tracking-tight">Contato</h2>
         {contactResult.ok && contactResult.data.suppressed ? (
           <p role="status" className="mt-2 rounded-md border border-danger p-3 text-sm text-danger">
             Contato bloqueado: este lead pediu para não ser contatado (opt-out). Não é possível preparar mensagens nem agendar
@@ -220,7 +251,7 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-6">
           <div>
-            <h2 className="text-lg font-medium">Pipeline</h2>
+            <h2 className="text-base font-semibold tracking-tight">Pipeline</h2>
             <p className="mt-1 text-sm">
               Etapa atual: <strong>{STAGE_LABELS[lead.stage]}</strong>
             </p>
@@ -264,13 +295,13 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
 
       {scoresResult.ok && scoresResult.data.profiles.length > 0 ? (
         <Card>
-          <h2 className="text-lg font-medium">Score atual por serviço</h2>
+          <h2 className="text-base font-semibold tracking-tight">Score atual por serviço</h2>
           <p className="mt-1 text-sm text-muted">
             Recalculado agora com as evidências aprovadas e vigentes ({scoresResult.data.methodologyVersion}, pesos ainda não
             calibrados). Indica necessidade e aderência observáveis, não interesse de compra.
           </p>
           {scoresResult.data.profiles.map((p) => (
-            <div key={p.profileId} className="mt-4 overflow-x-auto">
+            <div key={p.profileId} tabIndex={0} className="mt-4 overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <caption className="pb-2 text-left font-medium">Perfil: {p.profileName}</caption>
                 <thead className="text-muted">
@@ -313,7 +344,7 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 className="text-lg font-medium">Auditoria do site</h2>
+            <h2 className="text-base font-semibold tracking-tight">Auditoria do site</h2>
             <p className="mt-1 text-sm text-muted">
               {lead.lastAuditAt ? `Última auditoria: ${dateTime.format(new Date(lead.lastAuditAt))}` : "Ainda não auditado."} Verifica só a
               página inicial e o robots.txt; sinais técnicos não indicam interesse de compra. Só evidências aprovadas e dentro da
@@ -326,7 +357,7 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
         </div>
         {!lead.website ? <p className="mt-4 text-sm">Este lead não tem site cadastrado.</p> : null}
         {lead.evidences.length > 0 ? (
-          <div className="mt-4 overflow-x-auto">
+          <div tabIndex={0} className="mt-4 overflow-x-auto">
             <table className="w-full text-left text-sm">
               <caption className="sr-only">Evidências mais recentes por sinal</caption>
               <thead className="text-muted">
@@ -387,7 +418,7 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
 
       {history.size > 0 ? (
         <Card>
-          <h2 className="text-lg font-medium">Histórico de evidências</h2>
+          <h2 className="text-base font-semibold tracking-tight">Histórico de evidências</h2>
           <p className="mt-1 text-sm text-muted">
             Todas as observações e decisões ficam registradas; nada é apagado ou editado.
           </p>

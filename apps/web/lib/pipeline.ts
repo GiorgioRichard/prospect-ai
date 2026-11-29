@@ -4,8 +4,10 @@ import {
   MESSAGE_CHANNEL_LABELS,
   STAGE_LABELS,
   SUPPRESSION_REASON_LABELS,
+  type PipelineStage,
   type SuppressionReason,
 } from "@prospect-ai/domain";
+import type { PillTone } from "@/components/ui";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -37,3 +39,15 @@ export function describeLeadEvent(event: LeadEvent, currentUserId: string): { ti
       return { title: `${who} juntou com o duplicado “${event.payload.mergedName}”`, detail: null };
   }
 }
+
+/** Tom da etiqueta de cada etapa (o texto da etapa sempre acompanha a cor). */
+export const STAGE_TONES: Readonly<Record<PipelineStage, PillTone>> = {
+  NEW: "neutral",
+  CONTACTED: "info",
+  REPLIED: "primary",
+  INTERESTED: "primary",
+  PREVIEW_SENT: "warning",
+  NEGOTIATING: "warning",
+  WON: "success",
+  LOST: "danger",
+};

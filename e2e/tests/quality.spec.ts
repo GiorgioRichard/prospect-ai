@@ -15,6 +15,7 @@ const PAGES = [
   "/settings/profiles",
   "/settings/members",
   "/settings/suppression",
+  "/settings/appearance",
 ];
 
 test("acessibilidade (axe, WCAG 2.2 AA): sem violações sérias ou críticas nas telas principais", async ({ page, workspace }) => {

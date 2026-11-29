@@ -26,5 +26,43 @@ Resultado local (28/11/2026; Windows 11, Node 26, PostgreSQL 17 local, 10 s por 
 | Pipeline | 101 | 95 | 109 | 134 |
 | Piloto (métricas) | 57 | 167 | 189 | 236 |
 
-Estresse informativo com **5.000 leads** (5 s por rota): acima da meta — Leads (25) p97,5 635 ms (p50 271 ms), resumo da revisão 904 ms, métricas do piloto 2.259 ms; pipeline 419 ms; demais abaixo de 60 ms. Causas prováveis: a policy RLS chama `app.is_member` por linha (função SECURITY DEFINER não é embutida pelo planejador) nas listagens sem filtro seletivo; o resumo da revisão e as métricas do piloto agregam todos os registros do workspace a cada leitura. Recomendação antes de passar de alguns milhares de leads por workspace: avaliar policies com a lista de workspaces do usuário calculada uma vez por consulta e materializar contadores do resumo/piloto (exige revisão de segurança do ADR-006).
+Estresse informativo com **5.000 leads** (5 s por rota), antes do E11c: acima da meta — Leads (25) p97,5 635 ms (p50 271 ms), resumo da revisão 904 ms, métricas do piloto 2.259 ms; pipeline 419 ms; demais abaixo de 60 ms. Causas e correção na seção seguinte.
 
+## Desempenho com muitos leads (E11c)
+`LOAD_KEEP=1` mantém os dados semeados no fim do `npm run test:load` (imprime organização e usuário) para rodar `EXPLAIN ANALYZE` como `app_user`; o próximo teste apaga de novo.
+
+Diagnóstico (EXPLAIN ANALYZE, 5.000 leads): a listagem padrão fazia seq scan das 5.000 linhas e chamava `app.is_member` em cada uma (função SECURITY DEFINER, não embutida): ~200 ms por consulta só de policy, e sem índice para `ORDER BY createdAt DESC, id DESC`. O mesmo custo por linha aparecia no resumo da revisão (NOT EXISTS correlacionado sobre todas as evidências), no pipeline e no piloto; o piloto ainda trazia para a aplicação todos os eventos, revisões, evidências e diagnósticos dos leads do escopo, passando 5.000 ids como parâmetro.
+
+Correção ([ADR-011](adr/ADR-011-rls-per-statement.md)): policies comparam `organizationId` com a lista de workspaces do usuário calculada uma vez por consulta (InitPlan); índice `Lead (organizationId, createdAt DESC, id DESC)`; métricas do piloto agregadas no banco (resumo por lead + contagem de revisões), com o cálculo ainda no domínio. Resultado no EXPLAIN: listagem de 25 de 201 ms para 2,4 ms (index only scan); `count(*)` de 196 ms para 1 ms; consulta do piloto ~30 ms no banco. O resumo da revisão não precisou de mudança de SQL: sem a chamada por linha ficou em ~50 ms.
+
+Resultado local (29/11/2026; mesma máquina e configuração do E11b). **300 leads, 10 s por rota**:
+
+| Rota | req/s | p50 (ms) | p90 (ms) | p97,5 (ms) |
+|---|---|---|---|---|
+| Leads (25) | 445 | 20 | 25 | 32 |
+| Leads (100) | 302 | 33 | 35 | 43 |
+| Leads filtro etapa | 500 | 19 | 22 | 24 |
+| Detalhe do lead | 536 | 18 | 20 | 22 |
+| Score atual do lead | 501 | 19 | 22 | 23 |
+| Fila de revisão | 662 | 14 | 17 | 19 |
+| Resumo da revisão | 666 | 14 | 16 | 18 |
+| Itens do radar | 345 | 28 | 31 | 33 |
+| Pipeline | 141 | 69 | 73 | 86 |
+| Piloto (métricas) | 209 | 47 | 50 | 55 |
+
+**5.000 leads, 5 s por rota** (antes → depois, p97,5): todas as listagens abaixo de 500 ms.
+
+| Rota | req/s | p50 (ms) | p90 (ms) | p97,5 (ms) | p97,5 antes (ms) |
+|---|---|---|---|---|---|
+| Leads (25) | 370 | 24 | 30 | 41 | 635–880 |
+| Leads (100) | 287 | 34 | 37 | 48 | 366 |
+| Leads filtro etapa | 479 | 19 | 23 | 28 | 39 |
+| Detalhe do lead | 533 | 18 | 20 | 22 | 25 |
+| Score atual do lead | 489 | 19 | 22 | 26 | 35 |
+| Fila de revisão | 638 | 15 | 18 | 19 | 27 |
+| Resumo da revisão | 216 | 46 | 51 | 53 | 870–904 |
+| Itens do radar | 312 | 30 | 37 | 43 | 52 |
+| Pipeline | 136 | 72 | 78 | 87 | 384–419 |
+| Piloto (métricas) | 26 | 420 | 454 | 552 | 2.210–2.259 |
+
+O que falta: as métricas do piloto com 5.000 leads **no escopo do piloto** ainda passam um pouco da meta no p97,5 (552 ms; p50 420 ms). O banco responde em ~30 ms; o resto é a API montando e calculando 5.000 resumos por requisição, e com 10 conexões simultâneas elas se enfileiram no mesmo processo Node. O PRD prevê 300 empresas por piloto (55 ms nesse cenário), então não bloqueia o piloto. Se um piloto passar de alguns milhares de empresas, a próxima etapa é guardar as métricas calculadas (por exemplo, por alguns minutos ou até a próxima mudança no workspace) ou mover as contagens do funil para o SQL.

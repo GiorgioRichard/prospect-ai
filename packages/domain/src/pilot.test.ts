@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { automaticGateStatus, computePilotMetrics, median, percentile, pilotMetricsCsv, ratio, type PilotInput, type PilotLeadInput } from "./pilot.js";
+import { automaticGateStatus, computePilotMetrics, computePilotMetricsFromSummary, median, percentile, pilotMetricsCsv, ratio, summarizePilotInput, type PilotInput, type PilotLeadInput } from "./pilot.js";
 
 const created = new Date("2026-11-01T00:00:00Z");
 const lead = (id: string, over: Partial<PilotLeadInput> = {}): PilotLeadInput => ({
@@ -97,6 +97,41 @@ describe("métricas do piloto", () => {
     expect(m.responseRate).toBeNull();
     expect(m.cost.perOpportunityCents).toBeNull();
     expect(m.timeToDiagnosticHours.median).toBeNull();
+  });
+});
+
+describe("resumo por lead (ADR-011)", () => {
+  it("resume eventos: destinos válidos, envio, perda mais recente e flags de diagnóstico", () => {
+    const summary = summarizePilotInput(
+      base({
+        leads: [lead("a", { stage: "LOST" }), lead("b")],
+        events: [
+          { leadId: "a", type: "MESSAGE_SENT", payload: {}, createdAt: created },
+          stage("a", "LOST", "NO_BUDGET", "2026-11-05T00:00:00Z"),
+          stage("a", "LOST", "OTHER", "2026-11-09T00:00:00Z"),
+          { leadId: "a", type: "STAGE_CHANGED", payload: { to: 5 }, createdAt: created },
+          stage("x", "WON"),
+        ],
+        reviewDecisions: [{ leadId: "a", decision: "REJECT" }],
+        firstDiagnosticReadyAt: new Map([["b", created]]),
+        leadsWithShare: new Set(["b"]),
+      }),
+    );
+    expect(summary.leads[0]).toMatchObject({ reachedStages: ["LOST", "LOST"], messageSent: true, lostReason: "OTHER", diagnosticShared: false });
+    expect(summary.leads[1]).toMatchObject({ reachedStages: [], messageSent: false, lostReason: null, firstDiagnosticReadyAt: created, diagnosticShared: true });
+    expect(summary.reviews).toEqual({ approved: 0, rejected: 1 });
+  });
+
+  it("perda sem motivo em texto conta como UNKNOWN", () => {
+    const m = computePilotMetricsFromSummary({
+      ...summarizePilotInput(base()),
+      leads: [
+        { ...lead("a", { stage: "LOST" }), reachedStages: ["REPLIED"], messageSent: false, lostReason: null, firstDiagnosticReadyAt: null, diagnosticShared: false, verifiedEvidence: true },
+      ],
+    });
+    expect(m.lostReasons).toEqual({ UNKNOWN: 1 });
+    expect(m.funnel).toMatchObject({ contacted: 1, replied: 1, lost: 1 });
+    expect(m.journey.audited).toBe(true);
   });
 });
 

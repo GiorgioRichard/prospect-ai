@@ -13,7 +13,8 @@ test("onboarding: entrar, criar workspace e o primeiro perfil comercial", async 
 
   await page.getByLabel("Nome do workspace").fill("Agência E2E");
   await page.getByRole("button", { name: "Criar workspace" }).click();
-  await expect(page.getByRole("heading", { name: /Visão geral · Agência E2E/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Visão geral" })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Agência E2E", { exact: true })).toBeVisible();
 
   await page.getByRole("link", { name: "Criar primeiro perfil" }).click();
   await page.getByLabel("Nome do perfil").fill("Sites para dentistas em SP");

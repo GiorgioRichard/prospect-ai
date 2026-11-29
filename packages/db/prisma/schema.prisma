@@ -29,6 +29,7 @@ model Organization {
   suppressions     Suppression[]
   messageTemplates MessageTemplate[]
   pilotPlans       PilotPlan[]
+  appearance       WorkspaceAppearance?
 }
 
 /// Referência global (IBGE), somente leitura para a aplicação; sem tenant.
@@ -132,6 +133,7 @@ model Lead {
   @@index([organizationId, domain])
   @@index([organizationId, phone])
   @@index([organizationId, nameNormalized, municipalityId])
+  @@index([organizationId, createdAt(sort: Desc), id(sort: Desc)])
 }
 
 model LeadSource {
@@ -557,4 +559,19 @@ model PilotDecision {
   decidedAt      DateTime  @default(now())
 
   @@unique([organizationId, planId])
+}
+
+/// Cores do workspace (E16, ADR-012): fundo e destaque dos dois temas e cores do e-mail HTML.
+/// Uma linha por workspace; sem linha, vale o padrão do design system.
+model WorkspaceAppearance {
+  organizationId  String       @id @db.Uuid
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  lightBackground String
+  lightPrimary    String
+  darkBackground  String
+  darkPrimary     String
+  emailHeader     String
+  emailAccent     String
+  updatedBy       String       @db.Uuid
+  updatedAt       DateTime     @default(now()) @updatedAt
 }

@@ -22,7 +22,7 @@ export default async function LoginPage({
   return (
     <main id="conteudo" className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 px-4 py-12">
       <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold">Entrar no Prospect AI</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">Entrar no Prospect AI</h1>
         <p className="text-muted">Use seu e-mail para receber um link de acesso.</p>
       </header>
       {errorMessage ? (

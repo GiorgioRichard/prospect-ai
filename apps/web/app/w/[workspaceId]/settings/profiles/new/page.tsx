@@ -17,7 +17,7 @@ export default async function NewProfilePage({ params }: { params: Promise<{ wor
       <Link href={back} className="text-sm text-primary underline">
         ← Perfis comerciais
       </Link>
-      <h1 className="text-2xl font-bold">Novo perfil comercial</h1>
+      <h1 className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">Novo perfil comercial</h1>
       <Card>
         {canManageProfiles(workspace.role) ? (
           <ProfileForm workspaceId={workspace.id} />

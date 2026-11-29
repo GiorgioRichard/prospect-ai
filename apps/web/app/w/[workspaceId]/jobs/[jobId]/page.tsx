@@ -49,7 +49,7 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
       >
         {isRadar ? "← Radar" : isImport || isAudit ? "← Leads" : "← Buscar empresas"}
       </Link>
-      <h1 className="text-2xl font-bold">
+      <h1 className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">
         {isImport ? "Importação de CSV" : isAudit ? "Auditoria de sites" : isRadar ? "Radar semanal" : isDiagnostic ? "Diagnóstico em PDF" : "Busca de empresas"}
       </h1>
 
@@ -137,7 +137,7 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
 
       {job.type === "AUDIT" && job.result ? (
         <Card>
-          <h2 className="text-lg font-medium">Resultado</h2>
+          <h2 className="text-base font-semibold tracking-tight">Resultado</h2>
           <p className="mt-2 text-sm">
             {job.result.audited} sites auditados · {job.result.inconclusive} inconclusivos (não responderam ou bloqueados) ·{" "}
             {job.result.skippedNoWebsite} sem site · {job.result.evidences} evidências registradas
@@ -155,7 +155,7 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
 
       {job.type === "DIAGNOSTIC" && job.result ? (
         <Card>
-          <h2 className="text-lg font-medium">Resultado</h2>
+          <h2 className="text-base font-semibold tracking-tight">Resultado</h2>
           <p className="mt-2 text-sm">
             Versão {job.result.version} pronta · {job.result.issues} pontos de atenção · {Math.round(job.result.pdfBytes / 1024)} KB
           </p>
@@ -164,7 +164,7 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
 
       {job.type === "RADAR" && job.result ? (
         <Card>
-          <h2 className="text-lg font-medium">Resultado</h2>
+          <h2 className="text-base font-semibold tracking-tight">Resultado</h2>
           <p className="mt-2 text-sm">
             {job.result.candidates} leads do perfil avaliados · {job.result.items} no radar
           </p>
@@ -176,7 +176,7 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
 
       {(job.type === "OSM_SEARCH" || job.type === "CSV_IMPORT") && job.result ? (
         <Card>
-          <h2 className="text-lg font-medium">Resultado</h2>
+          <h2 className="text-base font-semibold tracking-tight">Resultado</h2>
           <p className="mt-2 text-sm">
             {job.result.created} empresas novas · {job.result.updated} atualizadas · {job.result.merged} unidas a leads
             existentes · {job.result.duplicateCandidates}{" "}
@@ -184,7 +184,7 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
               possíveis duplicatas para revisar
             </Link>
           </p>
-          {job.result.coverage.length > 0 ? <div className="mt-4 overflow-x-auto">
+          {job.result.coverage.length > 0 ? <div tabIndex={0} className="mt-4 overflow-x-auto">
             <table className="w-full text-left text-sm">
               <caption className="sr-only">Cobertura de campos por cidade e nicho</caption>
               <thead className="text-muted">
@@ -219,7 +219,7 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
 
       {job.errors.length > 0 ? (
         <Card>
-          <h2 className="text-lg font-medium">Erros</h2>
+          <h2 className="text-base font-semibold tracking-tight">Erros</h2>
           <ul className="mt-2 list-disc pl-5 text-sm">
             {job.errors.map((e, i) => (
               <li key={i}>

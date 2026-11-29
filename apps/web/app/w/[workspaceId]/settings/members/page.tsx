@@ -15,7 +15,7 @@ export default async function MembersPage({ params }: { params: Promise<{ worksp
   if (!result.ok) {
     return (
       <Card>
-        <h1 className="text-xl font-bold">Membros</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Membros</h1>
         <p role="alert" className="mt-2 text-danger">
           {result.error.message} (código {result.error.requestId})
         </p>
@@ -29,17 +29,18 @@ export default async function MembersPage({ params }: { params: Promise<{ worksp
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
-      <h1 className="text-2xl font-bold">Membros</h1>
+      <h1 className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">Membros</h1>
 
       {roles.length > 0 ? (
         <Card>
-          <h2 className="mb-4 text-lg font-medium">Adicionar membro</h2>
+          <h2 className="mb-4 text-base font-semibold tracking-tight">Adicionar membro</h2>
           <AddMemberForm workspaceId={workspace.id} roles={roles} />
         </Card>
       ) : null}
 
-      <Card className="p-0">
-        <table className="w-full text-left text-sm">
+      <Card flush>
+        <div className="overflow-x-auto" role="region" aria-label="Tabela de membros" tabIndex={0}>
+        <table className="w-full min-w-[32rem] text-left text-sm">
           <caption className="sr-only">Membros do workspace {workspace.name}</caption>
           <thead className="border-b border-border text-muted">
             <tr>
@@ -94,6 +95,7 @@ export default async function MembersPage({ params }: { params: Promise<{ worksp
             })}
           </tbody>
         </table>
+        </div>
       </Card>
     </div>
   );
