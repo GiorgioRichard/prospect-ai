@@ -229,3 +229,10 @@ export {
   type AppearanceColorsBody,
   type UpdateAppearanceBody,
 } from "./appearance.js";
+export {
+  activityQuerySchema,
+  activitySchema,
+  activityWeekSchema,
+  type Activity,
+  type ActivityWeek,
+} from "./activity.js";

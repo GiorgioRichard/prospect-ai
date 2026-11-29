@@ -48,7 +48,7 @@ export function FunnelChart({ funnel }: { readonly funnel: OverviewNumbers["funn
                   width={92}
                   height={h}
                   rx={8}
-                  className={barClass(i, f.stage)}
+                  className={`grow-y ${barClass(i, f.stage)}`}
                   fill={i === 0 ? "url(#funil-hachura)" : undefined}
                 />
               </g>
@@ -77,7 +77,7 @@ export function FunnelChart({ funnel }: { readonly funnel: OverviewNumbers["funn
                 width={f.count === 0 ? 0 : Math.max(3, f.share * 100)}
                 height="10"
                 rx="5"
-                className={i === 0 ? "fill-primary/40" : barClass(i, f.stage)}
+                className={`grow-x ${i === 0 ? "fill-primary/40" : barClass(i, f.stage)}`}
               />
             </svg>
             <span className="text-right text-sm font-semibold tabular-nums">{formatCount(f.count)}</span>

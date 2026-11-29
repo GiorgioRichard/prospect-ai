@@ -11,7 +11,9 @@ Barra lateral (≥ 1024 px) e gaveta com botão de menu (< 1024 px, `<dialog>` m
 
 Topo da barra: marca Prospect AI e cartão do workspace (iniciais, nome, papel; abre "Trocar workspace"). Rodapé fixo (fora da rolagem): Suporte e Configurações; na gaveta do celular também o alternador sol/lua. Item ativo com `aria-current="page"`, fundo `primary-soft` e texto `primary`.
 
-Barra superior fixa (translúcida): botão de menu (< 1024 px), busca de leads pelo nome (≥ 640 px, vai para Leads com `?q=`), alternador sol/lua (≥ 1024 px) e menu da conta (e-mail, papel, Sair).
+Barra lateral flutuante (cartão com respiro) que recolhe para uma trilha de ícones (botão na barra superior, desktop); o estado fica no cookie `pa-sidebar`, lido no servidor (sem salto). Recolhida, os rótulos ficam só para leitores de tela e aparecem como dica (`data-tip`) no hover/foco.
+
+Barra superior fixa (translúcida): botão de menu (< 1024 px), recolher menu (≥ 1024 px), **paleta de comandos** (≥ 640 px; Ctrl/⌘ K ou "/": telas, ações rápidas e leads pelo nome via ação do servidor; combobox + listbox, setas e Enter), alternador sol/lua (≥ 1024 px) e menu da conta (e-mail, papel, passo a passo, Sair). Atalho `d` alterna o tema fora de campos de texto.
 
 ## Tokens (apps/web/app/globals.css; ADR-012)
 | Token | Claro | Escuro | Uso |
@@ -60,14 +62,24 @@ Inter (SIL OFL 1.1, servida pelo app via `next/font`), com `cv11`/`ss01`. Títul
 ## Responsivo e toque
 375 px sem rolagem horizontal em todas as telas (e2e). Tabelas largas rolam dentro do próprio contêiner focável (`tabIndex=0`), nunca a página. Alvos de toque de 44 px abaixo de `sm` e 40 px acima (Fitts). Campos com 16 px no celular (sem zoom do iOS).
 
+## Movimento (microinterações)
+Só CSS e React, sem biblioteca de animação (decisão do responsável em 29/11/2026). Tudo desliga com `prefers-reduced-motion` (linhas aparecem já desenhadas). Nada usa atributo `style` vindo do servidor; posições do cursor vão por CSSOM.
+- **Entrada**: cada tela entra com `reveal` (fade + 8 px) a cada navegação; blocos com `stagger` (60 ms entre filhos). Esqueleto com brilho (`loading.tsx`) enquanto a tela carrega.
+- **Números**: `CountUp` sobe de 0 ao valor (o HTML já traz o valor final; leitores de tela leem o número certo).
+- **Gráficos**: linhas se desenham (`draw`, `pathLength=1`), barras crescem (`grow-y`/`grow-x`), áreas aparecem (`fade-in`). Gráfico de atividade com ponteiro e setas, dica que acompanha a semana e tabela sr-only.
+- **Cartões**: `interactive` eleva 2 px e acende um brilho radial que segue o cursor (`--mx/--my`, um único ouvinte global `PointerEffects`).
+- **Botões**: primário em gradiente com brilho que atravessa no hover (`shine`) e leve compressão ao clicar; setas avançam no hover (`nudge`).
+- **Fundo**: brilho aurora lento atrás do cabeçalho da Visão geral (`hero-glow`) e grade de pontos (`dot-grid`).
+- **Referência licenciada**: o bloco Efferd `dashboard-4` (licença do responsável) inspirou sidebar recolhível, cabeçalho com atalho e KPIs com variação; reescrito sem Radix nem Recharts, porque Recharts escreve `style=""` bloqueado pela CSP de produção.
+
 ## Leis de UX aplicadas
 - **Jakob**: barra lateral com grupos, título grande e abas de configurações, padrões conhecidos de SaaS.
 - **Hick / Miller**: grupos de até 5 itens; Configurações virou um item com abas; uma prévia de mensagem por vez (WhatsApp ou e-mail).
 - **Fitts**: alvos ≥ 44 px no celular; botão de menu no canto; ações primárias largas.
 - **Proximidade / região comum**: `FormSection`, cartões e grupos rotulados no menu.
-- **Doherty**: tema muda sem ida ao servidor; contraste conferido a cada tecla; botões mostram estado pendente ("Salvando…").
+- **Doherty**: tema muda sem ida ao servidor; contraste conferido a cada tecla; botões mostram estado pendente ("Salvando…"); esqueleto imediato ao navegar; paleta responde a cada tecla.
 - **Estética-usabilidade**: tipografia com hierarquia, superfícies consistentes, ícones em chips e acento único.
-- **Visão geral**: indicadores e funil vêm das contagens reais do pipeline; próximos retornos dos follow-ups pendentes; revisão de evidências do resumo da API.
+- **Visão geral**: indicadores e funil vêm das contagens reais do pipeline; minigráficos e "nesta semana" vêm de `GET /activity` (leads criados e leads distintos que entraram em Contatado, Respondeu e Cliente por semana); próximos retornos dos follow-ups pendentes; revisão de evidências do resumo da API.
 
 ## Acessibilidade
 WCAG 2.2 AA nos dois temas (axe no e2e claro e escuro), foco visível de 3 px na cor de foco, teclado em tudo (gaveta com Esc), "Pular para o conteúdo", estados vazio/loading/erro/parcial, `prefers-reduced-motion` desliga transições.

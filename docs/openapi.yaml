@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prospect AI API
-  version: 0.13.0
+  version: 0.14.0
   description: >
     Contratos v1 implementados até o E16 (aparência por workspace). Fonte de verdade dos
     schemas: packages/contracts (Zod). Regras gerais em docs/API.md.
@@ -1072,6 +1072,35 @@ paths:
         "200": { description: Aparência salva, content: { application/json: { schema: { $ref: "#/components/schemas/Appearance" } } } }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/activity:
+    parameters: [{ $ref: "#/components/parameters/workspaceId" }]
+    get:
+      summary: Atividade semanal (membros). Leads criados e leads distintos que entraram em Contatado, Respondeu e Cliente por semana (UTC, segunda-feira), da mais antiga para a atual
+      parameters:
+        - { name: weeks, in: query, required: false, schema: { type: integer, minimum: 2, maximum: 26, default: 8 } }
+      responses:
+        "200":
+          description: Semanas
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [weeks]
+                properties:
+                  weeks:
+                    type: array
+                    items:
+                      type: object
+                      required: [start, newLeads, contacted, replied, won]
+                      properties:
+                        start: { type: string, format: date, example: "2026-11-23" }
+                        newLeads: { type: integer, minimum: 0 }
+                        contacted: { type: integer, minimum: 0 }
+                        replied: { type: integer, minimum: 0 }
+                        won: { type: integer, minimum: 0 }
+        "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
   /v1/workspaces/{workspaceId}/duplicates:

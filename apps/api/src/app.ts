@@ -20,6 +20,7 @@ import { createLeadsRouter } from "./leads.js";
 import { createMunicipalitiesRouter } from "./municipalities.js";
 import { createPilotRouter } from "./pilot.js";
 import { createPipelineRouter } from "./pipeline.js";
+import { createActivityRouter } from "./activity.js";
 import { createMessagesRouter } from "./messages.js";
 import { createProfilesRouter } from "./profiles.js";
 import { createSuppressionRouter } from "./suppression.js";
@@ -67,6 +68,7 @@ export function createApp(deps: AppDependencies): Express {
     createDiagnosticsRouter(deps.prisma, deps.suppressionKey),
     createPilotRouter(deps.prisma),
     createAppearanceRouter(deps.prisma),
+    createActivityRouter(deps.prisma),
   );
   app.use("/v1/workspaces", auth, createWorkspacesRouter(deps.prisma));
 

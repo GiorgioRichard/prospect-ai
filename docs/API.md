@@ -19,4 +19,5 @@ Prefixo `/v1/workspaces/{workspaceId}`; JWT Supabase, membership verificada no s
 | DELETE /shares/:id | — | 204 |
 | GET /appearance | — | colors, isDefault, updatedAt |
 | PUT /appearance | 6 cores #RRGGBB (OWNER/ADMIN; 422 se contraste < 4,5:1) | aparência |
+| GET /activity?weeks=8 | weeks 2–26 | semanas: start, newLeads, contacted, replied, won (leads distintos por etapa de destino) |
 Rotas públicas separadas GET /public/reports/:token e POST /webhooks/billing. Token não aparece em logs. Idempotency-Key obrigatório em criação de jobs e confirmações; mesma chave com payload diferente retorna 409. OpenAPI completo será produzido antes da implementação de cada épico.

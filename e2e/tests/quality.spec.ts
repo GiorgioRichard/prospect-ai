@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, seedEvidence, seedLead, test } from "../support/fixtures";
+import { expect, seedEvidence, seedLead, test, settleAnimations } from "../support/fixtures";
 
 const PAGES = [
   "",
@@ -25,6 +25,7 @@ test("acessibilidade (axe, WCAG 2.2 AA): sem violações sérias ou críticas na
   const problems: string[] = [];
   for (const path of [...PAGES, `/leads/${leadId}`]) {
     await page.goto(`${workspace.base}${path}`);
+    await settleAnimations(page);
     const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
     expect(result.passes.length, `axe não analisou ${path}`).toBeGreaterThan(10);
     for (const v of result.violations.filter((v) => v.impact === "serious" || v.impact === "critical")) {

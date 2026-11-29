@@ -1,16 +1,18 @@
 import Link from "next/link";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { Delta, Sparkline } from "@/components/charts";
 import { Icon, type IconName } from "@/components/icons/icon";
+import { CountUp } from "@/components/motion/count-up";
 
 /*
  * Primitivos visuais (docs/DESIGN-SYSTEM.md). Alvos de toque de 44 px no celular e 40 px a
  * partir de sm (Fitts); uma ação primária por bloco; tudo por tokens, sem cor fixa.
  */
 const BUTTON_BASE =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3.5 text-sm font-medium whitespace-nowrap transition-[background-color,border-color,box-shadow] sm:min-h-9 disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3.5 text-sm font-medium whitespace-nowrap transition-[background-color,border-color,box-shadow,transform] duration-150 active:scale-[0.97] sm:min-h-9 disabled:pointer-events-none disabled:opacity-60";
 
 export const buttonStyles = {
-  primary: `${BUTTON_BASE} bg-primary text-primary-text shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_1px_2px_rgb(16_24_40/0.12)] hover:bg-primary-hover`,
+  primary: `${BUTTON_BASE} shine bg-gradient-to-b from-primary to-primary-hover text-primary-text shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_1px_2px_rgb(16_24_40/0.12),0_4px_14px_-4px_var(--color-primary-ring)] hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_6px_20px_-4px_var(--color-primary-ring)]`,
   secondary: `${BUTTON_BASE} border border-border bg-surface text-text shadow-[var(--shadow-card)] hover:border-border-strong hover:bg-surface-2`,
   danger: `${BUTTON_BASE} border border-border bg-surface text-danger shadow-[var(--shadow-card)] hover:bg-danger-bg`,
   ghost: `${BUTTON_BASE} text-muted hover:bg-surface-2 hover:text-text`,
@@ -28,19 +30,24 @@ export function Button({
 export const inputStyles =
   "min-h-11 w-full min-w-0 rounded-lg border border-border bg-surface px-3 text-base text-text shadow-[var(--shadow-card)] transition-[border-color,box-shadow] placeholder:text-muted hover:border-border-strong focus:border-primary focus:ring-4 focus:ring-primary-ring focus:outline-none sm:min-h-9 sm:text-sm";
 
-/** Cartão de conteúdo. `flush` tira o respiro interno (tabelas e listas de borda a borda). */
+/**
+ * Cartão de conteúdo. `flush` tira o respiro interno (tabelas e listas de borda a borda);
+ * `interactive` liga a elevação e o brilho que segue o ponteiro.
+ */
 export function Card({
   children,
   className = "",
   flush = false,
+  interactive = false,
 }: {
   children: ReactNode;
   className?: string;
   flush?: boolean;
+  interactive?: boolean;
 }) {
   return (
     <section
-      className={`min-w-0 rounded-2xl border border-border bg-surface shadow-[var(--shadow-card)] ${flush ? "overflow-hidden" : "p-4 sm:p-5"} ${className}`}
+      className={`min-w-0 rounded-2xl border border-border bg-surface shadow-[var(--shadow-card)] ${flush ? "overflow-hidden" : "p-4 sm:p-5"} ${interactive ? "interactive" : ""} ${className}`}
     >
       {children}
     </section>
@@ -58,7 +65,7 @@ export function IconChip({
   readonly size?: "sm" | "md";
 }) {
   const tones = {
-    primary: "bg-primary-soft text-primary",
+    primary: "bg-gradient-to-br from-primary-soft to-surface text-primary ring-1 ring-primary/15",
     neutral: "bg-surface-2 text-muted",
     success: "bg-success-bg text-success",
     warning: "bg-warning-bg text-warning",
@@ -128,8 +135,8 @@ export function PageHeader({
 }
 
 /**
- * Indicador numérico: rótulo com ícone, valor grande e detalhe. Só mostra números reais
- * (nada de variação inventada); `hint` explica de onde o número vem.
+ * Indicador numérico: rótulo, chip de ícone, número que sobe ao aparecer, minigráfico e variação
+ * da semana. Só números reais; `hint` explica de onde o número vem.
  */
 export function StatTile({
   label,
@@ -137,12 +144,18 @@ export function StatTile({
   icon,
   hint,
   href,
+  trend,
+  delta,
 }: {
   readonly label: string;
-  readonly value: ReactNode;
+  readonly value: number;
   readonly icon: IconName;
   readonly hint?: ReactNode;
   readonly href?: string;
+  /** Série semanal para o minigráfico (decorativo). */
+  readonly trend?: { readonly id: string; readonly values: readonly number[] };
+  /** Variação absoluta desta semana sobre a anterior e o texto que a acompanha. */
+  readonly delta?: { readonly value: number; readonly suffix: string };
 }) {
   const body = (
     <>
@@ -150,17 +163,26 @@ export function StatTile({
         <p className="text-sm font-medium text-muted">{label}</p>
         <IconChip name={icon} size="sm" />
       </div>
-      <p className="mt-3 text-[1.75rem] leading-none font-semibold tracking-tight tabular-nums">{value}</p>
-      {hint ? <p className="mt-2 text-xs text-muted">{hint}</p> : null}
+      <div className="mt-3 flex items-end justify-between gap-3">
+        <p className="text-[1.9rem] leading-none font-semibold tracking-tight tabular-nums">
+          <CountUp value={value} />
+        </p>
+        {trend && trend.values.some((v) => v > 0) ? (
+          <div className="w-24 shrink-0 sm:w-28">
+            <Sparkline id={trend.id} values={trend.values} />
+          </div>
+        ) : null}
+      </div>
+      <div className="mt-3 flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1">
+        {delta ? <Delta value={delta.value} suffix={delta.suffix} /> : null}
+        {hint ? <p className="text-xs text-muted">{hint}</p> : null}
+      </div>
     </>
   );
   const cls =
-    "block min-w-0 rounded-2xl border border-border bg-surface p-4 shadow-[var(--shadow-card)] sm:p-5";
+    "interactive group block min-w-0 overflow-hidden rounded-2xl border border-border bg-surface p-4 shadow-[var(--shadow-card)] sm:p-5";
   return href ? (
-    <Link
-      href={href}
-      className={`${cls} transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-[var(--shadow-raised)]`}
-    >
+    <Link href={href} className={cls}>
       {body}
     </Link>
   ) : (

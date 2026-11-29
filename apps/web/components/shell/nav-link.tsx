@@ -24,7 +24,8 @@ export function NavLink({
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`group flex min-h-11 items-center gap-3 rounded-lg px-2.5 text-sm transition-colors lg:min-h-9 ${
+      data-tip={label}
+      className={`group relative flex min-h-11 items-center gap-3 rounded-lg px-2.5 text-sm transition-colors lg:min-h-9 lg:group-data-[sidebar=collapsed]/shell:justify-center ${
         active
           ? "bg-primary-soft font-medium text-primary"
           : "text-muted hover:bg-surface-2 hover:text-text"
@@ -33,11 +34,17 @@ export function NavLink({
       <Icon
         name={icon}
         size={18}
-        className={active ? "" : "text-muted transition-colors group-hover:text-text"}
+        className={active ? "" : "text-muted transition-[color,transform] group-hover:scale-110 group-hover:text-text"}
       />
-      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {active ? (
+        <span
+          aria-hidden
+          className="absolute top-1/2 -left-3 h-5 w-1 -translate-y-1/2 rounded-r-full bg-primary lg:group-data-[sidebar=collapsed]/shell:-left-2.5"
+        />
+      ) : null}
+      <span className="min-w-0 flex-1 truncate lg:group-data-[sidebar=collapsed]/shell:sr-only">{label}</span>
       {badge ? (
-        <span className="rounded-md bg-surface-2 px-1.5 text-xs font-medium text-text tabular-nums">
+        <span className="rounded-md bg-surface-2 px-1.5 text-xs font-medium text-text tabular-nums lg:group-data-[sidebar=collapsed]/shell:hidden">
           {badge}
         </span>
       ) : null}

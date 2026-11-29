@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { api, expect, seedEvidence, seedLead, test } from "../support/fixtures";
+import { api, expect, seedEvidence, seedLead, settleAnimations, test } from "../support/fixtures";
 
 const rootVar = (name: string) =>
   `getComputedStyle(document.documentElement).getPropertyValue("${name}").trim()`;
@@ -58,6 +58,7 @@ test("acessibilidade no tema escuro (axe, WCAG 2.2 AA)", async ({ page, workspac
     "/settings/appearance",
   ]) {
     await page.goto(`${workspace.base}${path}`);
+    await settleAnimations(page);
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     const result = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])

@@ -206,3 +206,12 @@ export {
   type EmailPreviewInput,
   type WhatsAppSegment,
 } from "./appearance.js";
+export {
+  ACTIVITY_METRICS,
+  fillActivityWeeks,
+  lastWeekStarts,
+  weekOverWeek,
+  weekStartUtc,
+  type ActivityCounts,
+  type ActivityMetric,
+} from "./activity.js";

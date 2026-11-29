@@ -118,3 +118,17 @@ export async function waitForJobs(workspaceId: string) {
 export async function hasNoHorizontalScroll(page: Page) {
   return page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
 }
+
+/**
+ * Espera as animações de entrada (finitas) terminarem antes de medir contraste: no meio do
+ * fade-in o texto ainda está com opacidade parcial. Animações infinitas (pontos "ao vivo",
+ * esqueletos) são ignoradas.
+ */
+export async function settleAnimations(page: Page) {
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+      .every((a) => a.playState !== "running"),
+  );
+}
