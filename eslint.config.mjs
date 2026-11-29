@@ -11,9 +11,18 @@ export default defineConfig(
       "**/.turbo/**",
       "**/generated/**",
       "**/next-env.d.ts",
+      "playwright-report/**",
+      "test-results/**",
     ],
   },
   js.configs.recommended,
+  {
+    // Scripts Node puros dos testes de ponta a ponta.
+    files: ["e2e/**/*.mjs"],
+    languageOptions: {
+      globals: { process: "readonly", console: "readonly", Buffer: "readonly", URL: "readonly", URLSearchParams: "readonly" },
+    },
+  },
   tseslint.configs.strict,
   {
     rules: {

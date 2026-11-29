@@ -1,6 +1,6 @@
 # Prospect AI — documentação de engenharia
 
-Versão 1.0.0 · 26/11/2026 · baseline proposta para aprovação. E01 (monorepo/CI), E02 (auth/workspace/RBAC), E02b (login na web), E03 (perfil comercial) , E04 (busca OSM, importação de CSV, jobs, leads e duplicatas) E05 (auditoria isolada de sites), E06 (revisão de evidências), E07 (score e radar semanal), E08 (pipeline comercial), E09 (supressão, mensagens e follow-ups), E10 (diagnóstico em PDF e link revogável) e E11 (piloto, métricas e decisão go/no-go) implementados; ver CHANGELOG.
+Versão 1.0.0 · 26/11/2026 · baseline proposta para aprovação. E01 (monorepo/CI), E02 (auth/workspace/RBAC), E02b (login na web), E03 (perfil comercial) , E04 (busca OSM, importação de CSV, jobs, leads e duplicatas) E05 (auditoria isolada de sites), E06 (revisão de evidências), E07 (score e radar semanal), E08 (pipeline comercial), E09 (supressão, mensagens e follow-ups), E10 (diagnóstico em PDF e link revogável), E11 (piloto, métricas e decisão go/no-go) e E11b (testes de ponta a ponta, acessibilidade e carga) implementados; ver CHANGELOG.
 
 ## Desenvolvimento local
 Requer Node.js 24+, npm 11+ e PostgreSQL 17.
@@ -14,6 +14,9 @@ Requer Node.js 24+, npm 11+ e PostgreSQL 17.
 ```
 npm install
 npm run check   # lint, typecheck, test (inclui RLS em PostgreSQL real) e build
+npx playwright install chromium   # uma vez
+npm run test:e2e   # ponta a ponta (depois do build; usa o banco de teste)
+npm run test:load  # carga no cenário do piloto (apaga o banco de teste)
 npm run dev -w @prospect-ai/api   # http://localhost:4000/health
 npm run dev -w @prospect-ai/web   # http://localhost:3000
 npm run dev -w @prospect-ai/worker   # processa a fila de jobs (busca no Overpass)
