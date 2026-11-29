@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Prospect AI API
-  version: 0.11.0
+  version: 0.12.0
   description: >
-    Contratos v1 implementados até o E10 (diagnóstico em PDF e link revogável). Fonte de verdade dos
+    Contratos v1 implementados até o E11 (piloto, métricas e decisão go/no-go). Fonte de verdade dos
     schemas: packages/contracts (Zod). Regras gerais em docs/API.md.
 servers:
   - url: http://localhost:4000
@@ -962,6 +962,98 @@ paths:
         - { name: token, in: path, required: true, schema: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" } }
       responses:
         "200": { description: "application/pdf inline; Cache-Control no-store; X-Robots-Tag noindex, nofollow; Referrer-Policy no-referrer" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/pilot:
+    parameters: [{ $ref: "#/components/parameters/workspaceId" }]
+    get:
+      summary: Piloto ativo (ou o último encerrado) com métricas do PRD, custos, gates e decisão
+      responses:
+        "200": { description: "{ plan, metrics, costs, gates, decision } — encerrado mostra o snapshot congelado" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Cria o piloto (OWNER/ADMIN; um ativo por workspace) — segmentos, cidades, período e metas (300 empresas, 90% em 100 revisões)
+      responses:
+        "201": { description: Plano }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/pilot/{planId}:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      summary: Edita o piloto ativo (expectedVersion)
+      responses:
+        "200": { description: Plano }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/pilot/{planId}/costs:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Lança custo (horas × valor/hora em centavos, ou valor direto em centavos)
+      responses:
+        "201": { description: Custo }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/pilot/{planId}/costs/{costId}:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: costId, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      summary: Remove custo de piloto ativo
+      responses:
+        "204": { description: Removido }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/pilot/{planId}/gates/{gate}:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: gate, in: path, required: true, schema: { type: string, enum: [G1_ISOLATION, G2_SOURCES, HMAC_KEY_BACKUP, PROXY_LOGS, RESTORE_DRILL, PENTEST, LEGAL_REVIEW] } }
+    put:
+      summary: Registra verificação manual do gate com nota de evidência (G3 e G4 são automáticos → 422)
+      responses:
+        "200": { description: Gate }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/pilot/{planId}/decision:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Decisão go/no-go (GO exige todos os gates aprovados); congela métricas e gates e encerra o piloto (imutável)
+      responses:
+        "201": { description: Decisão registrada }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/pilot/{planId}/metrics.csv:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: Métricas em CSV (separador ;, sem fórmulas; snapshot se encerrado)
+      responses:
+        "200": { description: text/csv }
+        "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
   /v1/workspaces/{workspaceId}/duplicates:
     parameters: [{ $ref: "#/components/parameters/workspaceId" }]

@@ -55,6 +55,11 @@ export default async function WorkspaceLayout({
               </Link>
             </li>
             <li>
+              <Link href={`${base}/pilot`} className="block rounded-md px-3 py-2 hover:bg-bg">
+                Piloto
+              </Link>
+            </li>
+            <li>
               <Link href={`${base}/radar`} className="block rounded-md px-3 py-2 hover:bg-bg">
                 Radar
               </Link>

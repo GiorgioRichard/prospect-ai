@@ -12,7 +12,7 @@ export interface ApiClientOptions {
   readonly timeoutMs?: number;
 }
 
-type Method = "GET" | "POST" | "PATCH" | "DELETE";
+type Method = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
 function localError(status: number, code: ApiError["code"], message: string): ApiResult<never> {
   return { ok: false, status, error: { code, message, requestId: crypto.randomUUID() } };
@@ -70,6 +70,7 @@ export function createApiClient(options: ApiClientOptions) {
     post: <T>(path: string, schema: z.ZodType<T>, body: unknown, headers?: Record<string, string>) =>
       request("POST", path, schema, body, headers),
     patch: <T>(path: string, schema: z.ZodType<T>, body: unknown) => request("PATCH", path, schema, body),
+    put: <T>(path: string, schema: z.ZodType<T>, body: unknown) => request("PUT", path, schema, body),
     delete: (path: string) => request<null>("DELETE", path, null),
     /** Envio multipart (upload de arquivo). */
     postForm: async <T>(path: string, schema: z.ZodType<T>, form: FormData, headers: Record<string, string> = {}) => {
