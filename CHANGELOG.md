@@ -1,5 +1,15 @@
 # Changelog
 
+## Não lançado — E11 piloto, métricas e decisão go/no-go
+- Plano do piloto (um ativo por workspace): segmentos, cidades, período e metas (300 empresas; precisão 90% em 100 revisões), gerenciado por OWNER/ADMIN.
+- Métricas do PRD calculadas na leitura, no escopo do piloto: empresas por segmento e fonte, cobertura de campos, precisão de sinais (última decisão humana), tempo até diagnóstico (mediana e p90), funil (contatadas, responderam, interessadas, clientes, perdidas e motivos), taxa de resposta e custo por oportunidade (custos lançados em centavos ÷ leads em Interessado ou depois). Sem dados, nada é inventado (—).
+- Gates do ROADMAP: G3 e G4 automáticos; G1, G2, backup da chave HMAC, logs do proxy, restore drill, pentest e revisão jurídica manuais com nota de evidência.
+- Decisão go/no-go (GO exige todos os gates aprovados) congela métricas e gates num snapshot imutável e encerra o piloto; exportação CSV.
+- Correção: supressões, templates de mensagem e pilotos agora são apagados junto com o workspace (antes ficavam órfãos); mensagens referenciam a versão do template com NO ACTION para a cascata passar.
+- Web: página Piloto (métricas, funil, cobertura, custos, gates, decisão, CSV), resumo na Visão geral e Visão geral atualizada.
+- Testes: 413 no total (domínio 91, banco 46, contratos 7, provedores 95, API 100, web 45, worker 29).
+- Fora do escopo (E11b): testes de ponta a ponta com Playwright e teste de carga (p95).
+
 ## Não lançado — E10 diagnóstico em PDF e link revogável
 - ADR-010: PDF gerado no worker com pdfkit (MIT, sem navegador nem HTML), guardado no Postgres com SHA-256; link público por token aleatório (32 bytes) mostrado uma vez, só o hash no banco; acesso público por função SECURITY DEFINER; sem URL de storage.
 - Diagnóstico só com evidências aprovadas e vigentes do lead, uma por sinal, revalidadas na geração (RF11). Conteúdo: capa com workspace, resumo, o que foi observado, fonte, datas de observação e de conferência, método, sugestão para cada ponto de atenção e aviso de limites. Sem score.

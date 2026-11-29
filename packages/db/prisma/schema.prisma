@@ -18,14 +18,17 @@ enum Role {
 }
 
 model Organization {
-  id        String              @id @default(uuid()) @db.Uuid
-  name      String
-  createdAt DateTime            @default(now())
-  updatedAt DateTime            @default(now()) @updatedAt
-  members   Membership[]
-  leads     Lead[]
-  profiles  CommercialProfile[]
-  jobs      Job[]
+  id               String              @id @default(uuid()) @db.Uuid
+  name             String
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @default(now()) @updatedAt
+  members          Membership[]
+  leads            Lead[]
+  profiles         CommercialProfile[]
+  jobs             Job[]
+  suppressions     Suppression[]
+  messageTemplates MessageTemplate[]
+  pilotPlans       PilotPlan[]
 }
 
 /// Referência global (IBGE), somente leitura para a aplicação; sem tenant.
@@ -177,7 +180,7 @@ model Job {
   finishedAt      DateTime?
   updatedAt       DateTime     @default(now()) @updatedAt
 
-  radarRuns       RadarRun[]
+  radarRuns RadarRun[]
 
   diagnosticVersions DiagnosticVersion[]
 
@@ -204,10 +207,10 @@ model LeadDuplicateCandidate {
 }
 
 model Evidence {
-  id                 String    @id @default(uuid()) @db.Uuid
-  organizationId     String    @db.Uuid
-  leadId             String    @db.Uuid
-  lead               Lead      @relation(fields: [organizationId, leadId], references: [organizationId, id], onDelete: Cascade)
+  id                 String           @id @default(uuid()) @db.Uuid
+  organizationId     String           @db.Uuid
+  leadId             String           @db.Uuid
+  lead               Lead             @relation(fields: [organizationId, leadId], references: [organizationId, id], onDelete: Cascade)
   signalCode         String
   sourceUrl          String?
   observedValue      Json
@@ -215,10 +218,10 @@ model Evidence {
   methodologyVersion String
   observedAt         DateTime
   expiresAt          DateTime?
-  verifiedBy         String?   @db.Uuid
+  verifiedBy         String?          @db.Uuid
   verifiedAt         DateTime?
   /// Job de auditoria que gerou a evidência (quando automática).
-  jobId              String?   @db.Uuid
+  jobId              String?          @db.Uuid
   reviews            EvidenceReview[]
 
   @@unique([organizationId, id])
@@ -262,12 +265,13 @@ model LeadEvent {
 
 /// Opt-out por HMAC do contato normalizado (ADR-009); o contato em claro não é guardado.
 model Suppression {
-  organizationId String   @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   channel        String
   contactHash    String
-  reason         String   @default("OPT_OUT_REQUEST")
-  createdBy      String?  @db.Uuid
-  createdAt      DateTime @default(now())
+  reason         String       @default("OPT_OUT_REQUEST")
+  createdBy      String?      @db.Uuid
+  createdAt      DateTime     @default(now())
 
   @@id([organizationId, channel, contactHash])
 }
@@ -276,6 +280,7 @@ model Suppression {
 model MessageTemplate {
   id             String                   @id @default(uuid()) @db.Uuid
   organizationId String                   @db.Uuid
+  organization   Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   name           String
   channel        String
   currentVersion Int                      @default(1)
@@ -312,7 +317,7 @@ model Message {
   leadId            String                 @db.Uuid
   lead              Lead                   @relation(fields: [organizationId, leadId], references: [organizationId, id], onDelete: Cascade)
   templateVersionId String                 @db.Uuid
-  templateVersion   MessageTemplateVersion @relation(fields: [organizationId, templateVersionId], references: [organizationId, id])
+  templateVersion   MessageTemplateVersion @relation(fields: [organizationId, templateVersionId], references: [organizationId, id], onDelete: NoAction)
   channel           String
   recipient         String
   subject           String?
@@ -478,4 +483,78 @@ model DiagnosticShare {
   createdAt      DateTime          @default(now())
 
   @@index([organizationId, versionId])
+}
+
+/// Plano do piloto (E11): um ativo por workspace. Métricas são calculadas na leitura.
+model PilotPlan {
+  id              String           @id @default(uuid()) @db.Uuid
+  organizationId  String           @db.Uuid
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name            String
+  segments        String[]
+  municipalityIds Int[]
+  startDate       DateTime         @db.Date
+  endDate         DateTime         @db.Date
+  targetCompanies Int              @default(300)
+  precisionTarget Float            @default(0.9)
+  sampleTarget    Int              @default(100)
+  status          String           @default("ACTIVE")
+  version         Int              @default(0)
+  createdBy       String           @db.Uuid
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @default(now()) @updatedAt
+  costs           PilotCost[]
+  gateChecks      PilotGateCheck[]
+  decision        PilotDecision?
+
+  @@unique([organizationId, id])
+  @@index([organizationId, status])
+}
+
+/// Custo lançado no piloto (centavos de BRL), para o custo por oportunidade.
+model PilotCost {
+  id              String    @id @default(uuid()) @db.Uuid
+  organizationId  String    @db.Uuid
+  planId          String    @db.Uuid
+  plan            PilotPlan @relation(fields: [organizationId, planId], references: [organizationId, id], onDelete: Cascade)
+  description     String
+  hours           Float?
+  hourlyRateCents Int?
+  amountCents     Int
+  incurredOn      DateTime  @db.Date
+  createdBy       String    @db.Uuid
+  createdAt       DateTime  @default(now())
+
+  @@index([organizationId, planId])
+}
+
+/// Verificação manual de um gate, com nota de evidência (a mais recente vale).
+model PilotGateCheck {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @db.Uuid
+  planId         String    @db.Uuid
+  plan           PilotPlan @relation(fields: [organizationId, planId], references: [organizationId, id], onDelete: Cascade)
+  gate           String
+  status         String
+  note           String
+  checkedBy      String    @db.Uuid
+  checkedAt      DateTime  @default(now())
+
+  @@unique([planId, gate])
+}
+
+/// Decisão go/no-go: imutável, com snapshot das métricas e dos gates; encerra o plano.
+model PilotDecision {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @db.Uuid
+  planId         String    @db.Uuid
+  plan           PilotPlan @relation(fields: [organizationId, planId], references: [organizationId, id], onDelete: Cascade)
+  decision       String
+  justification  String
+  metrics        Json
+  gates          Json
+  decidedBy      String    @db.Uuid
+  decidedAt      DateTime  @default(now())
+
+  @@unique([organizationId, planId])
 }

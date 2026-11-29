@@ -1,8 +1,10 @@
+import { pilotOverviewSchema } from "@prospect-ai/contracts";
 import { canManageProfiles } from "@prospect-ai/domain";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, buttonStyles } from "@/components/ui";
 import { ROLE_LABELS } from "@/lib/member-permissions";
+import { formatRatio } from "@/lib/pilot";
 import { listProfiles } from "@/lib/profiles";
 import { loadWorkspace } from "@/lib/workspace";
 
@@ -15,7 +17,11 @@ export default async function WorkspaceOverviewPage({
 }) {
   const { workspaceId } = await params;
   const { workspace, userId, api } = await loadWorkspace(workspaceId);
-  const profiles = await listProfiles(api, workspace.id);
+  const [profiles, pilot] = await Promise.all([
+    listProfiles(api, workspace.id),
+    api.get(`/v1/workspaces/${workspace.id}/pilot`, pilotOverviewSchema),
+  ]);
+  const pilotData = pilot.ok ? pilot.data : null;
   const hasProfiles = profiles.ok && profiles.data.items.length > 0;
   const base = `/w/${workspace.id}/settings/profiles`;
 
@@ -39,16 +45,42 @@ export default async function WorkspaceOverviewPage({
         </Card>
       ) : (
         <Card>
-          <h2 className="text-lg font-medium">Próximos passos</h2>
+          <h2 className="text-lg font-medium">Jornada</h2>
           <p className="mt-2 text-muted">
-            Busca de empresas, radar, leads e pipeline chegam nos próximos épicos. Seus perfis comerciais já estão
-            prontos para serem usados por eles.
+            Busque ou importe empresas, audite os sites, revise as evidências, acompanhe o radar semanal, prepare mensagens e
+            diagnósticos e registre tudo no pipeline.
           </p>
-          <Link href={base} className="mt-4 inline-block text-primary underline">
-            Ver perfis comerciais
-          </Link>
+          <div className="mt-4 flex flex-wrap gap-4 text-sm">
+            <Link href={`/w/${workspace.id}/radar`} className="text-primary underline">
+              Radar
+            </Link>
+            <Link href={`/w/${workspace.id}/evidences`} className="text-primary underline">
+              Revisão de evidências
+            </Link>
+            <Link href={`/w/${workspace.id}/pipeline`} className="text-primary underline">
+              Pipeline
+            </Link>
+            <Link href={base} className="text-primary underline">
+              Perfis comerciais
+            </Link>
+          </div>
         </Card>
       )}
+      {pilotData?.plan && pilotData.metrics ? (
+        <Card>
+          <h2 className="text-lg font-medium">Piloto · {pilotData.plan.name}</h2>
+          <p className="mt-2 text-sm">
+            {pilotData.metrics.companies.total} de {pilotData.metrics.companies.target} empresas · precisão{" "}
+            {formatRatio(pilotData.metrics.precision.value)} ({pilotData.metrics.precision.sample} revisões) · {pilotData.metrics.funnel.contacted}{" "}
+            contatadas · {pilotData.metrics.funnel.replied} responderam ·{" "}
+            {pilotData.gates.filter((g) => g.status === "PASS").length} de {pilotData.gates.length} gates aprovados
+            {pilotData.decision ? " · decisão registrada" : ""}
+          </p>
+          <Link href={`/w/${workspace.id}/pilot`} className="mt-3 inline-block text-primary underline">
+            Abrir o piloto
+          </Link>
+        </Card>
+      ) : null}
       <Card>
         <h2 className="text-lg font-medium">Seu acesso</h2>
         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">

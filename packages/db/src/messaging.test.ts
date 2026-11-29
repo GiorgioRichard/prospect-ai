@@ -90,6 +90,22 @@ describe("supressão", () => {
   });
 });
 
+describe("apagar o workspace", () => {
+  it("remove supressões, templates e mensagens em cascata (sem órfãos)", async () => {
+    const t = await template(orgA);
+    await owner.query(
+      `INSERT INTO "Message" (id, "organizationId", "leadId", "templateVersionId", channel, recipient, body, "createdBy")
+       VALUES (gen_random_uuid(), $1, $2, $3, 'EMAIL', 'a@b.com', 'Olá', $4)`,
+      [orgA, leadA, t.versionId, memberA],
+    );
+    await owner.query(`INSERT INTO "Suppression" ("organizationId", channel, "contactHash", "createdBy") VALUES ($1, 'EMAIL', $2, $3)`, [orgA, HASH, memberA]);
+    await owner.query(`DELETE FROM "Organization" WHERE id = $1`, [orgA]);
+    for (const table of ["Suppression", "MessageTemplate", "MessageTemplateVersion", "Message"]) {
+      expect((await owner.query(`SELECT count(*)::int AS n FROM "${table}" WHERE "organizationId" = $1`, [orgA])).rows[0].n).toBe(0);
+    }
+  });
+});
+
 describe("templates e mensagens", () => {
   it("templates: só OWNER/ADMIN criam; versões não mudam", async () => {
     await expect(
