@@ -20,6 +20,8 @@ if (existsSync(".env")) process.loadEnvFile(".env");
 const LEADS = Number(process.env.LOAD_LEADS ?? 300);
 const CONNECTIONS = Number(process.env.LOAD_CONNECTIONS ?? 10);
 const DURATION = Number(process.env.LOAD_SECONDS ?? 10);
+/** LOAD_KEEP=1 mantém os dados semeados no fim (para EXPLAIN ANALYZE); o próximo teste apaga de novo. */
+const KEEP = process.env.LOAD_KEEP === "1";
 const TARGET_MS = 500;
 const ownerUrl = process.env.TEST_DATABASE_URL;
 const appUrl = process.env.TEST_APP_DATABASE_URL;
@@ -156,7 +158,8 @@ async function main() {
   server.closeAllConnections();
   await new Promise((r) => server.close(r));
   await prisma.$disconnect();
-  await resetTestDatabase(ownerUrl as string);
+  if (KEEP) console.info(`Dados mantidos (LOAD_KEEP=1): organização ${org}, usuário ${userId}`);
+  else await resetTestDatabase(ownerUrl as string);
   await owner.end();
   if (failed && LEADS <= 300) process.exitCode = 1;
 }

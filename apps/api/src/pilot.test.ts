@@ -167,6 +167,113 @@ describe("piloto (aceite: métricas e decisão go/no-go)", () => {
     expect((await call("post", `/v1/workspaces/${wsB}/pilot/${plan?.id ?? ""}/costs`, ownerB, { description: "x", incurredOn: "2026-11-10", amountCents: 1 })).status).toBe(404);
   });
 
+  it("métricas agregadas no banco: fontes, envio, perda mais recente, diagnóstico, revisões e escopo", async () => {
+    const wsC = workspaceSchema.parse((await call("post", "/v1/workspaces", ownerA, { name: "C" })).body).id;
+    const created = await call("post", `/v1/workspaces/${wsC}/pilot`, ownerA, { ...planBody, segments: ["DENTISTRY"], sampleTarget: 1 });
+    expect(created.status).toBe(201);
+    const insertLead = async (niche: string, stage: string, createdAt = "2026-11-02T00:00:00Z") => {
+      const id = randomUUID();
+      await owner.query(
+        `INSERT INTO "Lead" (id, "organizationId", name, "nameNormalized", niche, "municipalityId", stage, website, "createdAt")
+         VALUES ($1, $2, 'L', 'l', $3, $4, $5, 'x.com', $6)`,
+        [id, wsC, niche, SP, stage, createdAt],
+      );
+      return id;
+    };
+    const event = (leadId: string, type: string, payload: object, at: string) =>
+      owner.query(
+        `INSERT INTO "LeadEvent" (id, "organizationId", "leadId", "actorId", type, payload, "createdAt") VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6)`,
+        [wsC, leadId, ownerA, type, JSON.stringify(payload), at],
+      );
+    const evidence = async (leadId: string, status = "HUMAN_VERIFIED") => {
+      const id = randomUUID();
+      await owner.query(
+        `INSERT INTO "Evidence" (id, "organizationId", "leadId", "signalCode", "observedValue", status, "methodologyVersion", "observedAt", "expiresAt")
+         VALUES ($1, $2, $3, 'HTTPS_VALID', '{"valid": false}', $4, 'audit-http-v1', now(), now() + interval '20 days')`,
+        [id, wsC, leadId, status],
+      );
+      return id;
+    };
+    const review = (evidenceId: string, reason: string, decision: string | null, at: string) =>
+      owner.query(
+        `INSERT INTO "EvidenceReview" (id, "organizationId", "evidenceId", reason, decision, "fromStatus", "toStatus", note, "reviewerId", "createdAt")
+         VALUES (gen_random_uuid(), $1, $2, $3, $4, 'DETECTED', 'HUMAN_VERIFIED', $5, $6, $7)`,
+        [wsC, evidenceId, reason, decision, decision === "REJECT" ? "Sinal errado" : null, reason === "HUMAN" ? ownerA : null, at],
+      );
+
+    // L1: duas fontes, mensagem enviada, respondeu e perdeu duas vezes (vale a perda mais recente).
+    const l1 = await insertLead("DENTISTRY", "LOST");
+    for (const [provider, externalId] of [["OSM", "n1"], ["OSM", "n2"], ["CSV", "c1"]]) {
+      await owner.query(`INSERT INTO "LeadSource" (id, "organizationId", "leadId", provider, "externalId") VALUES (gen_random_uuid(), $1, $2, $3, $4)`, [
+        wsC,
+        l1,
+        provider,
+        externalId,
+      ]);
+    }
+    await event(l1, "MESSAGE_SENT", {}, "2026-11-03T00:00:00Z");
+    await event(l1, "STAGE_CHANGED", { from: "CONTACTED", to: "REPLIED", lostReason: null, note: null }, "2026-11-04T00:00:00Z");
+    await event(l1, "STAGE_CHANGED", { from: "REPLIED", to: "LOST", lostReason: "NO_BUDGET", note: null }, "2026-11-05T00:00:00Z");
+    await event(l1, "STAGE_CHANGED", { from: "REPLIED", to: "LOST", lostReason: "CHOSE_COMPETITOR", note: null }, "2026-11-08T00:00:00Z");
+    // Diagnóstico com duas versões prontas (vale a primeira: 12 h) e uma pendente; link só na segunda.
+    const diagnostic = randomUUID();
+    const job = randomUUID();
+    await owner.query(`INSERT INTO "Diagnostic" (id, "organizationId", "leadId", "currentVersion", "createdBy") VALUES ($1, $2, $3, 3, $4)`, [diagnostic, wsC, l1, ownerA]);
+    await owner.query(
+      `INSERT INTO "Job" (id, "organizationId", type, "idempotencyKey", "payloadHash", payload, "createdBy", status) VALUES ($1, $2, 'DIAGNOSTIC', 'k', repeat('0', 64), '{}', $3, 'SUCCEEDED')`,
+      [job, wsC, ownerA],
+    );
+    const versions: string[] = [];
+    for (const [n, status, readyAt] of [[1, "READY", "2026-11-02T12:00:00Z"], [2, "READY", "2026-11-03T00:00:00Z"], [3, "PENDING", null]] as const) {
+      const id = randomUUID();
+      versions.push(id);
+      await owner.query(
+        `INSERT INTO "DiagnosticVersion" (id, "organizationId", "diagnosticId", version, "evidenceIds", "jobId", "createdBy", status, "readyAt", pdf, "pdfSha256", content)
+         SELECT $1, $2, $3, $4, ARRAY[gen_random_uuid()], $5, $6, $7, $8::timestamp, r.pdf, r.sha, r.content
+           FROM (SELECT CASE WHEN $7 = 'READY' THEN '\\x25504446'::bytea END AS pdf,
+                        CASE WHEN $7 = 'READY' THEN repeat('a', 64) END AS sha,
+                        CASE WHEN $7 = 'READY' THEN '{}'::jsonb END AS content) r`,
+        [id, wsC, diagnostic, n, job, ownerA, status, readyAt],
+      );
+    }
+    await owner.query(
+      `INSERT INTO "DiagnosticShare" (id, "organizationId", "versionId", "tokenHash", "expiresAt", "createdBy") VALUES (gen_random_uuid(), $1, $2, repeat('d', 64), now() + interval '30 days', $3)`,
+      [wsC, versions[1], ownerA],
+    );
+
+    // L2: perdido sem motivo em texto (conta como UNKNOWN); evento com destino inválido é ignorado.
+    const l2 = await insertLead("DENTISTRY", "LOST");
+    await event(l2, "STAGE_CHANGED", { from: "NEW", to: 5 }, "2026-11-04T00:00:00Z");
+    await event(l2, "STAGE_CHANGED", { from: "NEW", to: "LOST", lostReason: null, note: null }, "2026-11-06T00:00:00Z");
+
+    // L3: duas evidências revisadas; na primeira vale a última decisão (rejeição). Conflito não conta.
+    const l3 = await insertLead("DENTISTRY", "NEW");
+    const e1 = await evidence(l3);
+    await review(e1, "HUMAN", "APPROVE", "2026-11-04T00:00:00Z");
+    await review(e1, "HUMAN", "REJECT", "2026-11-05T00:00:00Z");
+    await review(e1, "CONFLICT", null, "2026-11-06T00:00:00Z");
+    const e2 = await evidence(l3, "DETECTED");
+    await review(e2, "HUMAN", "APPROVE", "2026-11-04T00:00:00Z");
+
+    // Fora do escopo (segmento): nada dele entra nas métricas.
+    const outside = await insertLead("BEAUTY", "WON");
+    await event(outside, "MESSAGE_SENT", {}, "2026-11-03T00:00:00Z");
+    await review(await evidence(outside), "HUMAN", "APPROVE", "2026-11-04T00:00:00Z");
+
+    const view = pilotOverviewSchema.parse((await call("get", `/v1/workspaces/${wsC}/pilot`, ownerA)).body);
+    const m = view.metrics;
+    expect(m?.companies).toEqual({ total: 3, target: 300, bySegment: { DENTISTRY: 3 }, bySource: { OSM: 1, CSV: 1 } });
+    expect(m?.funnel).toEqual({ companies: 3, contacted: 1, replied: 1, interested: 0, won: 0, lost: 2 });
+    expect(m?.lostReasons).toEqual({ CHOSE_COMPETITOR: 1, UNKNOWN: 1 });
+    expect(m?.precision).toMatchObject({ approved: 1, rejected: 1, value: 0.5, sample: 2 });
+    expect(m?.timeToDiagnosticHours).toEqual({ count: 1, median: 12, p90: 12 });
+    expect(m?.journey).toEqual({ audited: true, diagnosticShared: true, messageSent: true, suppressionTested: false });
+    expect(view.gates.find((g) => g.gate === "G3_PRECISION")?.status).toBe("FAIL");
+
+    // Outro workspace não enxerga nada disso.
+    expect((await call("get", `/v1/workspaces/${wsC}/pilot`, ownerB)).status).toBe(404);
+  });
+
   it("apagar o workspace continua possível com piloto encerrado e custos (cascata)", async () => {
     const closed = await owner.query(`SELECT id FROM "PilotPlan" WHERE "organizationId" = $1 AND status = 'CLOSED'`, [wsA]);
     expect(closed.rowCount).toBe(1);

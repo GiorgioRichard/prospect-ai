@@ -132,6 +132,7 @@ model Lead {
   @@index([organizationId, domain])
   @@index([organizationId, phone])
   @@index([organizationId, nameNormalized, municipalityId])
+  @@index([organizationId, createdAt(sort: Desc), id(sort: Desc)])
 }
 
 model LeadSource {

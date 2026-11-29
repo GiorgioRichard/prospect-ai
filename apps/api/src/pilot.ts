@@ -11,13 +11,13 @@ import {
   type PilotOverview,
   type PilotPlan,
 } from "@prospect-ai/contracts";
-import { isUniqueViolation, withUserContext, type Prisma, type PrismaClient, type TenantTx } from "@prospect-ai/db";
+import { Prisma, isUniqueViolation, withUserContext, type PrismaClient, type TenantTx } from "@prospect-ai/db";
 import {
   AUTOMATIC_GATES,
   PILOT_GATES,
   automaticGateStatus,
   canManageMembers,
-  computePilotMetrics,
+  computePilotMetricsFromSummary,
   pilotMetricsCsv,
   type GateStatus,
   type NicheCode,
@@ -84,81 +84,114 @@ const toCost = (row: Prisma.PilotCostGetPayload<object>): PilotCost => ({
   createdAt: row.createdAt.toISOString(),
 });
 
-/** Carrega os dados do workspace no escopo do piloto e calcula as métricas do PRD. */
+interface PilotLeadRow {
+  id: string;
+  niche: string | null;
+  stage: string;
+  website: string | null;
+  phone: string | null;
+  email: string | null;
+  street: string | null;
+  createdAt: Date;
+  providers: string[];
+  reachedStages: string[];
+  messageSent: boolean;
+  lostReason: string | null;
+  firstDiagnosticReadyAt: Date | null;
+  diagnosticShared: boolean;
+  verifiedEvidence: boolean;
+}
+
+/**
+ * Carrega o resumo por lead do escopo do piloto e calcula as métricas do PRD.
+ * Agrega no banco (ADR-011): eventos, revisões e diagnósticos viram poucas colunas por lead,
+ * em vez de trazer todos os registros do workspace para a aplicação.
+ */
 export async function loadPilotMetrics(tx: TenantTx, workspaceId: string, plan: PlanRow): Promise<PilotMetrics> {
   const endOfPeriod = new Date(plan.endDate.getTime() + 86_400_000);
-  const leads = await tx.lead.findMany({
-    where: {
-      organizationId: workspaceId,
-      niche: { in: plan.segments },
-      municipalityId: { in: plan.municipalityIds },
-      createdAt: { lt: endOfPeriod },
-    },
-    select: {
-      id: true,
-      niche: true,
-      stage: true,
-      website: true,
-      phone: true,
-      email: true,
-      street: true,
-      createdAt: true,
-      sources: { select: { provider: true } },
-    },
-  });
-  const ids = leads.map((l) => l.id);
-  const [events, reviews, readyVersions, shares, verified, suppressionCount, cost] = await Promise.all([
-    tx.leadEvent.findMany({
-      where: { organizationId: workspaceId, leadId: { in: ids }, type: { in: ["STAGE_CHANGED", "MESSAGE_SENT"] } },
-      select: { leadId: true, type: true, payload: true, createdAt: true },
-    }),
-    ids.length === 0
-      ? Promise.resolve([] as { leadId: string; decision: string }[])
-      : tx.$queryRaw<{ leadId: string; decision: string }[]>`
-          SELECT DISTINCT ON (r."evidenceId") e."leadId" AS "leadId", r."decision"
-            FROM "EvidenceReview" r JOIN "Evidence" e ON e."id" = r."evidenceId"
-           WHERE r."organizationId" = ${workspaceId}::uuid AND r."reason" = 'HUMAN' AND e."leadId" = ANY(${ids}::uuid[])
-           ORDER BY r."evidenceId", r."createdAt" DESC, r."id" DESC`,
-    tx.diagnosticVersion.findMany({
-      where: { organizationId: workspaceId, status: "READY", diagnostic: { leadId: { in: ids } } },
-      select: { readyAt: true, diagnostic: { select: { leadId: true } } },
-    }),
-    tx.diagnosticShare.findMany({
-      where: { organizationId: workspaceId, version: { diagnostic: { leadId: { in: ids } } } },
-      select: { version: { select: { diagnostic: { select: { leadId: true } } } } },
-    }),
-    tx.evidence.findMany({
-      where: { organizationId: workspaceId, leadId: { in: ids }, status: "HUMAN_VERIFIED" },
-      select: { leadId: true },
-      distinct: ["leadId"],
-    }),
-    tx.suppression.count({ where: { organizationId: workspaceId } }),
-    tx.pilotCost.aggregate({ where: { organizationId: workspaceId, planId: plan.id }, _sum: { amountCents: true } }),
-  ]);
+  const ws = Prisma.sql`${workspaceId}::uuid`;
+  const pilotLeads = Prisma.sql`
+    SELECT l."id", l."niche", l."stage", l."website", l."phone", l."email", l."street", l."createdAt"
+      FROM "Lead" l
+     WHERE l."organizationId" = ${ws}
+       AND l."niche" = ANY (${plan.segments}::text[])
+       AND l."municipalityId" = ANY (${plan.municipalityIds}::int[])
+       AND l."createdAt" < ${endOfPeriod}`;
 
-  const firstReady = new Map<string, Date>();
-  for (const v of readyVersions) {
-    const leadId = v.diagnostic.leadId;
-    const at = v.readyAt;
-    if (at && (!firstReady.has(leadId) || at < (firstReady.get(leadId) as Date))) firstReady.set(leadId, at);
-  }
+  const leads = await tx.$queryRaw<PilotLeadRow[]>`
+    WITH pl AS (${pilotLeads}),
+    src AS (
+      SELECT s."leadId", array_agg(s."provider") AS providers
+        FROM "LeadSource" s JOIN pl ON pl."id" = s."leadId"
+       WHERE s."organizationId" = ${ws}
+       GROUP BY s."leadId"
+    ),
+    ev AS (
+      SELECT e."leadId",
+             array_agg(e."payload"->>'to') FILTER (WHERE e."type" = 'STAGE_CHANGED' AND jsonb_typeof(e."payload"->'to') = 'string') AS reached,
+             bool_or(e."type" = 'MESSAGE_SENT') AS sent,
+             (array_agg(e."payload"->'lostReason' ORDER BY e."createdAt" DESC)
+                FILTER (WHERE e."type" = 'STAGE_CHANGED' AND e."payload"->'to' = '"LOST"'::jsonb))[1] AS "lostReason"
+        FROM "LeadEvent" e JOIN pl ON pl."id" = e."leadId"
+       WHERE e."organizationId" = ${ws} AND e."type" IN ('STAGE_CHANGED', 'MESSAGE_SENT')
+       GROUP BY e."leadId"
+    ),
+    ready AS (
+      SELECT d."leadId", min(v."readyAt") AS "readyAt"
+        FROM "DiagnosticVersion" v
+        JOIN "Diagnostic" d ON d."organizationId" = v."organizationId" AND d."id" = v."diagnosticId"
+       WHERE v."organizationId" = ${ws} AND v."status" = 'READY'
+       GROUP BY d."leadId"
+    ),
+    shared AS (
+      SELECT DISTINCT d."leadId"
+        FROM "DiagnosticShare" sh
+        JOIN "DiagnosticVersion" v ON v."organizationId" = sh."organizationId" AND v."id" = sh."versionId"
+        JOIN "Diagnostic" d ON d."organizationId" = v."organizationId" AND d."id" = v."diagnosticId"
+       WHERE sh."organizationId" = ${ws}
+    ),
+    verified AS (
+      SELECT DISTINCT e."leadId" FROM "Evidence" e
+       WHERE e."organizationId" = ${ws} AND e."status" = 'HUMAN_VERIFIED'
+    )
+    SELECT pl.*,
+           coalesce(src.providers, '{}') AS providers,
+           coalesce(ev.reached, '{}') AS "reachedStages",
+           coalesce(ev.sent, false) AS "messageSent",
+           CASE WHEN jsonb_typeof(ev."lostReason") = 'string' THEN ev."lostReason" #>> '{}' END AS "lostReason",
+           ready."readyAt" AS "firstDiagnosticReadyAt",
+           shared."leadId" IS NOT NULL AS "diagnosticShared",
+           verified."leadId" IS NOT NULL AS "verifiedEvidence"
+      FROM pl
+      LEFT JOIN src ON src."leadId" = pl."id"
+      LEFT JOIN ev ON ev."leadId" = pl."id"
+      LEFT JOIN ready ON ready."leadId" = pl."id"
+      LEFT JOIN shared ON shared."leadId" = pl."id"
+      LEFT JOIN verified ON verified."leadId" = pl."id"`;
 
-  return computePilotMetrics({
+  // Última decisão humana de cada evidência dos leads do piloto.
+  const reviews = await tx.$queryRaw<{ approved: number; rejected: number }[]>`
+    WITH pl AS (${pilotLeads})
+    SELECT count(*) FILTER (WHERE d."decision" = 'APPROVE')::int AS approved,
+           count(*) FILTER (WHERE d."decision" IS DISTINCT FROM 'APPROVE')::int AS rejected
+      FROM (
+        SELECT DISTINCT ON (r."evidenceId") r."decision"
+          FROM "EvidenceReview" r
+          JOIN "Evidence" e ON e."organizationId" = r."organizationId" AND e."id" = r."evidenceId"
+          JOIN pl ON pl."id" = e."leadId"
+         WHERE r."organizationId" = ${ws} AND r."reason" = 'HUMAN'
+         ORDER BY r."evidenceId", r."createdAt" DESC, r."id" DESC
+      ) d`;
+  const suppressionCount = await tx.suppression.count({ where: { organizationId: workspaceId } });
+  const cost = await tx.pilotCost.aggregate({ where: { organizationId: workspaceId, planId: plan.id }, _sum: { amountCents: true } });
+
+  return computePilotMetricsFromSummary({
     segments: plan.segments as NicheCode[],
     targetCompanies: plan.targetCompanies,
     precisionTarget: plan.precisionTarget,
     sampleTarget: plan.sampleTarget,
-    leads: leads.map((l) => ({
-      ...l,
-      niche: l.niche as NicheCode | null,
-      stage: l.stage as PipelineStage,
-      providers: l.sources.map((s) => s.provider),
-    })),
-    events,
-    reviewDecisions: reviews.map((r) => ({ leadId: r.leadId, decision: r.decision === "APPROVE" ? "APPROVE" : "REJECT" })),
-    firstDiagnosticReadyAt: firstReady,
-    leadsWithShare: new Set(shares.map((s) => s.version.diagnostic.leadId)),
-    leadsWithVerifiedEvidence: new Set(verified.map((e) => e.leadId)),
+    leads: leads.map((l) => ({ ...l, niche: l.niche as NicheCode | null, stage: l.stage as PipelineStage })),
+    reviews: reviews[0] ?? { approved: 0, rejected: 0 },
     suppressionCount,
     costCents: cost._sum.amountCents ?? 0,
   });

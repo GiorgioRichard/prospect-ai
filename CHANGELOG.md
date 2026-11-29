@@ -1,5 +1,13 @@
 # Changelog
 
+## Não lançado — E11c desempenho com muitos leads
+- ADR-011 (complementa o ADR-006, aguardando aprovação): as 78 policies RLS comparam `organizationId` com a lista de workspaces do usuário calculada uma vez por consulta (`app.member_org_ids()` / `app.role_org_ids(papéis)`, SECURITY DEFINER, falha fechada), em vez de chamar `app.is_member`/`app.has_role` em cada linha. Mesmas regras; teste de regressão impede policy nova com chamada por linha.
+- Índice `Lead (organizationId, createdAt DESC, id DESC)` para a listagem padrão.
+- Métricas do piloto agregadas no banco (resumo por lead e contagem de revisões) em vez de carregar todos os eventos; cálculo continua no domínio (`computePilotMetricsFromSummary`), e `computePilotMetrics` virou adaptador. Contratos da API inalterados.
+- Carga com 5.000 leads (p97,5): leads (25) de 635–880 ms para 41 ms, resumo da revisão de ~900 para 53 ms, pipeline de ~400 para 87 ms, piloto de ~2.250 para 552 ms (o que falta está em TESTING.md). Com 300 leads, tudo abaixo de 90 ms.
+- `LOAD_KEEP=1` no teste de carga mantém os dados para EXPLAIN ANALYZE.
+- Testes: 418 no total (domínio 93, banco 48, contratos 7, provedores 95, API 101, web 45, worker 29); e2e 12.
+
 ## Não lançado — E11b testes de ponta a ponta, acessibilidade e carga
 - Playwright (Chromium, desktop e mobile 375 px) com web, API e worker reais sobre o banco de teste e serviços falsos só de teste: Supabase Auth (JWKS e sessões ES256; validação pelo mesmo caminho de produção, sem atalho de login no produto) e Overpass.
 - 12 testes: onboarding; busca OSM pelo worker; radar com feedback; revisão de evidências; pipeline pelo teclado com motivo de perda e conflito; mensagem manual, follow-up e opt-out bloqueando contato; diagnóstico em PDF, link público sem login e revogação; axe-core WCAG A/AA sem violações sérias ou críticas em 14 telas; XSS; foco visível; telas em 375 px sem rolagem horizontal.
