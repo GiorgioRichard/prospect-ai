@@ -244,7 +244,8 @@ export default async function WorkspaceLayout({
       <PointerEffects />
       <Hotkeys />
       {/* Barra lateral flutuante: cartão com respiro em volta (desktop). */}
-      <aside className="sticky top-0 hidden h-screen p-3 pr-0 lg:block">
+      {/* z-40: a barra lateral (sticky) forma seu próprio contexto de empilhamento; sem isso as dicas do menu recolhido ficam atrás do conteúdo. */}
+      <aside className="sticky top-0 z-40 hidden h-screen p-3 pr-0 lg:block">
         <div className="h-full overflow-visible rounded-2xl border border-border bg-surface shadow-[var(--shadow-card)]">
           {sidebar}
         </div>

@@ -41,6 +41,17 @@ test("menu lateral recolhe para ícones e lembra depois de recarregar", async ({
   // Rótulos continuam acessíveis (sr-only), só somem visualmente.
   await expect(page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Leads" })).toBeVisible();
 
+  // A dica do item fica na frente do conteúdo (não atrás dos cartões da página).
+  const radar = page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Radar" });
+  await radar.hover();
+  const tip = await radar.evaluate((link) => ({
+    content: getComputedStyle(link, "::after").content,
+    // A barra lateral (sticky) é um contexto de empilhamento: precisa ficar acima do conteúdo.
+    asideZ: Number(getComputedStyle(link.closest("aside") as Element).zIndex),
+  }));
+  expect(tip.content).toBe('"Radar"');
+  expect(tip.asideZ).toBeGreaterThanOrEqual(40);
+
   await page.reload();
   await page.waitForLoadState("networkidle");
   await expect(shell).toHaveAttribute("data-sidebar", "collapsed");
