@@ -1,6 +1,6 @@
 import { expect, hasNoHorizontalScroll, seedEvidence, seedLead, test } from "../support/fixtures";
 
-const PAGES = ["", "/pilot", "/radar", "/leads", "/pipeline", "/messages", "/diagnostics", "/evidences", "/settings/suppression", "/settings/members", "/settings/appearance", "/messages/templates", "/search"];
+const PAGES = ["", "/pilot", "/radar", "/leads", "/pipeline", "/messages", "/diagnostics", "/evidences", "/settings/suppression", "/settings/members", "/settings/appearance", "/messages/templates", "/search", "/support"];
 
 test("mobile (375 px): telas principais sem rolagem horizontal", async ({ page, workspace }) => {
   const leadId = await seedLead(workspace.id, { name: "Clínica Celular com um nome bem comprido para testar quebra de linha" });

@@ -162,7 +162,14 @@ export default async function WorkspaceLayout({
       <div className="flex flex-col gap-3 border-t border-border p-3">
         {/* Fora da área rolável: Configurações fica sempre visível, mesmo em telas baixas. */}
         <nav aria-label="Conta">
-          <NavLink href={`${base}/settings`} label="Configurações" icon="settings" />
+          <ul className="flex flex-col gap-0.5">
+            <li>
+              <NavLink href={`${base}/support`} label="Suporte" icon="help" />
+            </li>
+            <li>
+              <NavLink href={`${base}/settings`} label="Configurações" icon="settings" />
+            </li>
+          </ul>
         </nav>
         {/* Na gaveta (celular) o tema fica aqui; no desktop ele está na barra superior. */}
         <div className="flex items-center justify-between gap-2 px-2.5 lg:hidden">

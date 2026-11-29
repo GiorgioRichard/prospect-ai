@@ -7,8 +7,9 @@ Barra lateral (≥ 1024 px) e gaveta com botão de menu (< 1024 px, `<dialog>` m
 - **Contato**: Mensagens, Diagnósticos.
 - **Qualidade**: Revisão de evidências, Piloto.
 - **Configurações** (um item, abas na página): Perfis comerciais, Membros, Supressão, Aparência.
+- **Suporte**: passo a passo do zero ao primeiro cliente (16 passos em 5 etapas, atalho para cada tela, regras de ouro e perguntas frequentes). Conteúdo em `apps/web/lib/support-guide.ts`; um teste confere que todo botão citado entre aspas existe na interface.
 
-Topo da barra: marca Prospect AI e cartão do workspace (iniciais, nome, papel; abre "Trocar workspace"). Rodapé fixo (fora da rolagem): Configurações; na gaveta do celular também o alternador sol/lua. Item ativo com `aria-current="page"`, fundo `primary-soft` e texto `primary`.
+Topo da barra: marca Prospect AI e cartão do workspace (iniciais, nome, papel; abre "Trocar workspace"). Rodapé fixo (fora da rolagem): Suporte e Configurações; na gaveta do celular também o alternador sol/lua. Item ativo com `aria-current="page"`, fundo `primary-soft` e texto `primary`.
 
 Barra superior fixa (translúcida): botão de menu (< 1024 px), busca de leads pelo nome (≥ 640 px, vai para Leads com `?q=`), alternador sol/lua (≥ 1024 px) e menu da conta (e-mail, papel, Sair).
 
