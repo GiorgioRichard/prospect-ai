@@ -1,5 +1,12 @@
 # Changelog
 
+## Não lançado — E11b testes de ponta a ponta, acessibilidade e carga
+- Playwright (Chromium, desktop e mobile 375 px) com web, API e worker reais sobre o banco de teste e serviços falsos só de teste: Supabase Auth (JWKS e sessões ES256; validação pelo mesmo caminho de produção, sem atalho de login no produto) e Overpass.
+- 12 testes: onboarding; busca OSM pelo worker; radar com feedback; revisão de evidências; pipeline pelo teclado com motivo de perda e conflito; mensagem manual, follow-up e opt-out bloqueando contato; diagnóstico em PDF, link público sem login e revogação; axe-core WCAG A/AA sem violações sérias ou críticas em 14 telas; XSS; foco visível; telas em 375 px sem rolagem horizontal.
+- Carga (`npm run test:load`, autocannon): cenário do piloto (300 leads) com todas as listagens abaixo de 500 ms (p97,5 de 26 a 236 ms); estresse com 5.000 leads mostra gargalos em listagem sem filtro, resumo da revisão e métricas do piloto (registrado no TESTING.md com a recomendação).
+- CI: Chromium e testes de ponta a ponta depois do build; relatório e traces como artefato em caso de falha.
+- Novas dependências de desenvolvimento: @playwright/test 1.65.1 (Apache-2.0), @axe-core/playwright 4.14.0 (MPL-2.0), autocannon 9.0.0 (MIT), @types/autocannon 7.12.7 (MIT).
+
 ## Não lançado — E11 piloto, métricas e decisão go/no-go
 - Plano do piloto (um ativo por workspace): segmentos, cidades, período e metas (300 empresas; precisão 90% em 100 revisões), gerenciado por OWNER/ADMIN.
 - Métricas do PRD calculadas na leitura, no escopo do piloto: empresas por segmento e fonte, cobertura de campos, precisão de sinais (última decisão humana), tempo até diagnóstico (mediana e p90), funil (contatadas, responderam, interessadas, clientes, perdidas e motivos), taxa de resposta e custo por oportunidade (custos lançados em centavos ÷ leads em Interessado ou depois). Sem dados, nada é inventado (—).
