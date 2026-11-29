@@ -19,9 +19,9 @@ export default async function ImportPage({ params }: { params: Promise<{ workspa
       <Link href={base} className="text-sm text-primary underline">
         ← Leads
       </Link>
-      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Importar empresas de um CSV</h1>
+      <h1 className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">Importar empresas de um CSV</h1>
       <Card>
-        <h2 className="text-lg font-medium">Formato</h2>
+        <h2 className="text-base font-semibold tracking-tight">Formato</h2>
         <p className="mt-2 text-sm">
           Colunas aceitas:{" "}
           {CSV_COLUMNS.map((c, i) => (

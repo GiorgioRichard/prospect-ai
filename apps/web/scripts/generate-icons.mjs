@@ -48,6 +48,20 @@ const ICONS = {
   download: "download",
   edit: "edit",
   workspace: "grid-3",
+  calendar: "calendar",
+  bell: "bell",
+  send: "email-arrow-right",
+  reply: "chat-round-dots",
+  star: "star",
+  mapMarker: "map-marker",
+  list: "list-3",
+  link: "link",
+  help: "question-circle",
+  arrowRight: "arrow-right",
+  report: "document-report",
+  trash: "trash",
+  gauge: "speedometer",
+  sidebar: "menu-fold-left",
 };
 
 function resolveBody(name) {

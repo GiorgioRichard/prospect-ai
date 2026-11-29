@@ -24,7 +24,7 @@ export default async function ProfilePage({
       <Link href={back} className="text-sm text-primary underline">
         ← Perfis comerciais
       </Link>
-      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{profile.name}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">{profile.name}</h1>
       {canManage ? (
         <>
           <Card>

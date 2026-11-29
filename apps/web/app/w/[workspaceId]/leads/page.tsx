@@ -3,13 +3,26 @@ import { randomUUID } from "node:crypto";
 import { NICHES, NICHE_CODES, PIPELINE_STAGES, STAGE_LABELS, canImportData, canWrite, isPipelineStage } from "@prospect-ai/domain";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Card, buttonStyles, inputStyles } from "@/components/ui";
+import { Icon } from "@/components/icons/icon";
+import { Card, EmptyState, PageHeader, StatusPill, buttonStyles, inputStyles } from "@/components/ui";
+import { STAGE_TONES } from "@/lib/pipeline";
 import { loadWorkspace } from "@/lib/workspace";
 import { AuditPendingButton } from "./audit-buttons";
 
 export const metadata: Metadata = { title: "Leads" };
 
 const SOURCE_LABELS: Record<string, string> = { OSM: "OpenStreetMap", CSV: "CSV", MANUAL: "Manual" };
+
+function initials(name: string): string {
+  return (
+    name
+      .split(/\s+/)
+      .filter((w) => w.length > 2)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() ?? "")
+      .join("") || name.slice(0, 2).toUpperCase()
+  );
+}
 
 export default async function LeadsPage({
   params,
@@ -42,120 +55,157 @@ export default async function LeadsPage({
     params.set("cursor", next);
     return `${base}?${params.toString()}`;
   };
+  const filtered = Boolean(q || niche || stage);
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Leads</h1>
-        <div className="flex flex-wrap items-start gap-2">
-          {canWrite(workspace.role) ? <AuditPendingButton workspaceId={workspace.id} idempotencyKey={randomUUID()} /> : null}
-          <Link href={`${base}/duplicates`} className={buttonStyles.secondary}>
-            Possíveis duplicatas
-          </Link>
-          {canImportData(workspace.role) ? (
-            <Link href={`${base}/import`} className={buttonStyles.secondary}>
-              Importar CSV
+      <PageHeader
+        title="Leads"
+        description="Empresas encontradas, importadas ou cadastradas, com etapa e sinais públicos."
+        actions={
+          <>
+            {canWrite(workspace.role) ? <AuditPendingButton workspaceId={workspace.id} idempotencyKey={randomUUID()} /> : null}
+            <Link href={`${base}/duplicates`} className={buttonStyles.secondary}>
+              Possíveis duplicatas
+            </Link>
+            {canImportData(workspace.role) ? (
+              <Link href={`${base}/import`} className={buttonStyles.secondary}>
+                <Icon name="upload" size={16} /> Importar CSV
+              </Link>
+            ) : null}
+            <Link href={`/w/${workspace.id}/search`} className={buttonStyles.primary}>
+              <Icon name="search" size={16} /> Buscar empresas
+            </Link>
+          </>
+        }
+      />
+
+      <Card flush>
+        <form
+          method="get"
+          action={base}
+          className="flex flex-wrap items-end gap-3 border-b border-border p-4"
+          role="search"
+          aria-label="Filtrar leads"
+        >
+          <div className="flex w-full flex-col gap-1.5 sm:w-64">
+            <label htmlFor="lead-q" className="text-xs font-medium text-muted">
+              Nome
+            </label>
+            <input id="lead-q" name="q" defaultValue={q} minLength={2} placeholder="Clínica, padaria…" className={inputStyles} />
+          </div>
+          <div className="flex w-full flex-col gap-1.5 sm:w-52">
+            <label htmlFor="lead-niche" className="text-xs font-medium text-muted">
+              Nicho
+            </label>
+            <select id="lead-niche" name="niche" defaultValue={niche} className={inputStyles}>
+              <option value="">Todos</option>
+              {NICHE_CODES.map((code) => (
+                <option key={code} value={code}>
+                  {NICHES[code].label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex w-full flex-col gap-1.5 sm:w-44">
+            <label htmlFor="lead-stage" className="text-xs font-medium text-muted">
+              Etapa
+            </label>
+            <select id="lead-stage" name="stage" defaultValue={stage} className={inputStyles}>
+              <option value="">Todas</option>
+              {PIPELINE_STAGES.map((code) => (
+                <option key={code} value={code}>
+                  {STAGE_LABELS[code]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button type="submit" className={buttonStyles.secondary}>
+            Filtrar
+          </button>
+          {filtered ? (
+            <Link href={base} className={buttonStyles.ghost}>
+              Limpar
             </Link>
           ) : null}
-          <Link href={`/w/${workspace.id}/search`} className={buttonStyles.secondary}>
-            Buscar empresas
-          </Link>
-        </div>
-      </div>
+        </form>
 
-      <form method="get" action={base} className="flex flex-wrap items-end gap-4" role="search">
-        <div className="flex flex-col gap-2">
-          <label htmlFor="lead-q" className="text-sm font-medium">
-            Nome
-          </label>
-          <input id="lead-q" name="q" defaultValue={q} minLength={2} className={`${inputStyles} w-64`} />
-        </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="lead-niche" className="text-sm font-medium">
-            Nicho
-          </label>
-          <select id="lead-niche" name="niche" defaultValue={niche} className={`${inputStyles} w-56`}>
-            <option value="">Todos</option>
-            {NICHE_CODES.map((code) => (
-              <option key={code} value={code}>
-                {NICHES[code].label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="lead-stage" className="text-sm font-medium">
-            Etapa
-          </label>
-          <select id="lead-stage" name="stage" defaultValue={stage} className={`${inputStyles} w-48`}>
-            <option value="">Todas</option>
-            {PIPELINE_STAGES.map((code) => (
-              <option key={code} value={code}>
-                {STAGE_LABELS[code]}
-              </option>
-            ))}
-          </select>
-        </div>
-        <button type="submit" className={buttonStyles.secondary}>
-          Filtrar
-        </button>
-      </form>
-
-      {!result.ok ? (
-        <Card>
-          <p role="alert" className="text-danger">
+        {!result.ok ? (
+          <p role="alert" className="p-4 text-danger">
             {result.error.message} (código {result.error.requestId})
           </p>
-        </Card>
-      ) : result.data.items.length === 0 ? (
-        <Card>
-          <p className="text-muted">
-            {q || niche || stage ? "Nenhum lead encontrado com esses filtros." : "Nenhum lead ainda. Faça uma busca de empresas."}
-          </p>
-        </Card>
-      ) : (
-        <Card className="overflow-x-auto p-0">
-          <table className="w-full text-left text-sm">
-            <caption className="sr-only">Leads do workspace</caption>
-            <thead className="border-b border-border text-muted">
-              <tr>
-                <th scope="col" className="px-4 py-3 font-medium">Empresa</th>
-                <th scope="col" className="px-4 py-3 font-medium">Etapa</th>
-                <th scope="col" className="px-4 py-3 font-medium">Nicho</th>
-                <th scope="col" className="px-4 py-3 font-medium">Cidade</th>
-                <th scope="col" className="px-4 py-3 font-medium">Site</th>
-                <th scope="col" className="px-4 py-3 font-medium">Telefone</th>
-                <th scope="col" className="px-4 py-3 font-medium">Fonte</th>
-              </tr>
-            </thead>
-            <tbody>
-              {result.data.items.map((lead) => (
-                <tr key={lead.id} className="border-b border-border last:border-b-0">
-                  <td className="px-4 py-3 font-medium">
-                    <Link href={`${base}/${lead.id}`} className="underline">
-                      {lead.name}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3">{STAGE_LABELS[lead.stage]}</td>
-                  <td className="px-4 py-3">{lead.niche ? NICHES[lead.niche].label : "—"}</td>
-                  <td className="px-4 py-3">{lead.municipality ? `${lead.municipality.name}/${lead.municipality.uf}` : "—"}</td>
-                  <td className="px-4 py-3">{lead.domain ?? "—"}</td>
-                  <td className="px-4 py-3">{lead.phone ?? "—"}</td>
-                  <td className="px-4 py-3">
-                    {[...new Set(lead.sources.map((s) => SOURCE_LABELS[s.provider] ?? s.provider))].join(", ")}
-                  </td>
+        ) : result.data.items.length === 0 ? (
+          <EmptyState
+            icon="leads"
+            title={filtered ? "Nenhum lead com esses filtros" : "Nenhum lead ainda"}
+            action={
+              filtered ? undefined : (
+                <Link href={`/w/${workspace.id}/search`} className={buttonStyles.secondary}>
+                  Buscar empresas
+                </Link>
+              )
+            }
+          >
+            {filtered ? "Nenhum lead encontrado com esses filtros." : "Nenhum lead ainda. Faça uma busca de empresas."}
+          </EmptyState>
+        ) : (
+          <div className="overflow-x-auto" role="region" aria-label="Tabela de leads" tabIndex={0}>
+            <table className="w-full min-w-[48rem] text-left text-sm">
+              <caption className="sr-only">Leads do workspace</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className="px-4 py-2.5">Empresa</th>
+                  <th scope="col" className="px-4 py-2.5">Etapa</th>
+                  <th scope="col" className="px-4 py-2.5">Nicho</th>
+                  <th scope="col" className="px-4 py-2.5">Cidade</th>
+                  <th scope="col" className="px-4 py-2.5">Site</th>
+                  <th scope="col" className="px-4 py-2.5">Telefone</th>
+                  <th scope="col" className="px-4 py-2.5">Fonte</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      )}
+              </thead>
+              <tbody>
+                {result.data.items.map((lead) => (
+                  <tr key={lead.id} className="border-t border-border">
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <span
+                          aria-hidden
+                          className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-xs font-semibold text-muted"
+                        >
+                          {initials(lead.name)}
+                        </span>
+                        <Link href={`${base}/${lead.id}`} className="font-medium hover:text-primary hover:underline">
+                          {lead.name}
+                        </Link>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusPill tone={STAGE_TONES[lead.stage]}>{STAGE_LABELS[lead.stage]}</StatusPill>
+                    </td>
+                    <td className="px-4 py-3">{lead.niche ? NICHES[lead.niche].label : "—"}</td>
+                    <td className="px-4 py-3 text-muted">
+                      {lead.municipality ? `${lead.municipality.name}/${lead.municipality.uf}` : "—"}
+                    </td>
+                    <td className="px-4 py-3 text-muted">{lead.domain ?? "—"}</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-muted">{lead.phone ?? "—"}</td>
+                    <td className="px-4 py-3 text-muted">
+                      {[...new Set(lead.sources.map((s) => SOURCE_LABELS[s.provider] ?? s.provider))].join(", ")}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
-      {result.ok && result.data.nextCursor ? (
-        <Link href={nextHref(result.data.nextCursor)} className="text-primary underline">
-          Próxima página
-        </Link>
-      ) : null}
+        {result.ok && result.data.nextCursor ? (
+          <div className="flex justify-end border-t border-border p-3">
+            <Link href={nextHref(result.data.nextCursor)} className={buttonStyles.secondary}>
+              Próxima página <Icon name="arrowRight" size={16} />
+            </Link>
+          </div>
+        ) : null}
+      </Card>
 
       <p className="text-xs text-muted">
         Dados de empresas da fonte OpenStreetMap © colaboradores do OpenStreetMap, licença ODbL. Sites e telefones são

@@ -34,7 +34,7 @@ export function MobileNav({
         onClick={() => dialog.current?.showModal()}
         aria-haspopup="dialog"
         aria-controls="menu-principal"
-        className="inline-flex size-11 items-center justify-center rounded-lg border border-border bg-surface text-text"
+        className="inline-flex size-11 items-center justify-center rounded-lg text-text hover:bg-surface-2"
       >
         <Icon name="menu" size={22} label="Abrir menu" />
       </button>
@@ -43,10 +43,10 @@ export function MobileNav({
         ref={dialog}
         aria-label={title}
         onClick={onClick}
-        className="m-0 h-dvh max-h-none w-[min(20rem,88vw)] max-w-none overflow-hidden border-r border-border bg-surface p-0 text-text"
+        className="m-0 h-dvh max-h-none w-[min(18rem,86vw)] max-w-none overflow-hidden border-r border-border bg-surface p-0 text-text shadow-[var(--shadow-raised)]"
       >
-        <div className="flex h-full flex-col">
-          <div className="flex justify-end p-2">
+        <div className="relative flex h-full flex-col">
+          <div className="absolute top-2 right-2 z-10">
             <button
               type="button"
               onClick={() => dialog.current?.close()}

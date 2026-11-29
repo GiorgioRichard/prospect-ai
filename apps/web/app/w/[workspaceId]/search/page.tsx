@@ -3,7 +3,7 @@ import { jobSchema, pageSchema } from "@prospect-ai/contracts";
 import { NICHES, canWrite } from "@prospect-ai/domain";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Card } from "@/components/ui";
+import { Card, IconChip } from "@/components/ui";
 import { JOB_STATUS_LABELS, JOB_TYPE_LABELS, jobSummary } from "@/lib/jobs";
 import { listProfiles } from "@/lib/profiles";
 import { loadWorkspace } from "@/lib/workspace";
@@ -25,7 +25,7 @@ export default async function SearchPage({ params }: { params: Promise<{ workspa
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
-      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Buscar empresas</h1>
+      <h1 className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">Buscar empresas</h1>
       <Card>
         {!canWrite(workspace.role) ? (
           <p>Leitores podem acompanhar as buscas, mas não iniciá-las.</p>
@@ -52,8 +52,11 @@ export default async function SearchPage({ params }: { params: Promise<{ workspa
         )}
       </Card>
 
-      <Card className="p-0">
-        <h2 className="px-6 pt-6 text-lg font-medium">Buscas, importações e auditorias recentes</h2>
+      <Card flush>
+        <h2 className="flex items-center gap-2.5 px-5 pt-5 text-base font-semibold tracking-tight">
+          <IconChip name="list" size="sm" />
+          Buscas, importações e auditorias recentes
+        </h2>
         {jobs.ok && jobs.data.items.length > 0 ? (
           <ul className="divide-y divide-border">
             {jobs.data.items.map((job) => (
@@ -69,7 +72,7 @@ export default async function SearchPage({ params }: { params: Promise<{ workspa
             ))}
           </ul>
         ) : (
-          <p className="px-6 pb-6 pt-2 text-muted">Nenhuma busca ainda.</p>
+          <p className="px-5 pb-5 pt-2 text-sm text-muted">Nenhuma busca ainda.</p>
         )}
       </Card>
     </div>

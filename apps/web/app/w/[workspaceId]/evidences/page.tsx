@@ -2,7 +2,7 @@ import { evidenceSummarySchema, pageSchema, reviewQueueItemSchema } from "@prosp
 import { SIGNAL_CODES, SIGNAL_LABELS, canWrite, type SignalCode } from "@prospect-ai/domain";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Button, Card, inputStyles } from "@/components/ui";
+import { Button, Card, IconChip, inputStyles } from "@/components/ui";
 import { READING_LABELS, STATUS_LABELS, STATUS_STYLES, describeEvidence, readingOf } from "@/lib/evidence";
 import { loadWorkspace } from "@/lib/workspace";
 import { ReviewForm } from "./review-form";
@@ -46,7 +46,7 @@ export default async function EvidencesPage({
   return (
     <div className="flex max-w-6xl flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Revisão de evidências</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">Revisão de evidências</h1>
         <p className="mt-1 text-sm text-muted">
           Só evidências aprovadas por uma pessoa e dentro da validade entram no score e no diagnóstico. Aqui aparece a observação mais
           recente de cada sinal que ainda espera decisão.
@@ -55,27 +55,30 @@ export default async function EvidencesPage({
 
       {summary.ok ? (
         <Card>
-          <h2 className="text-lg font-medium">Resumo</h2>
+          <h2 className="flex items-center gap-2.5 text-base font-semibold tracking-tight">
+            <IconChip name="review" size="sm" />
+            Resumo
+          </h2>
           <dl className="mt-3 grid grid-cols-2 gap-4 text-sm sm:grid-cols-5">
             <div>
               <dt className="text-muted">Pendentes</dt>
-              <dd className="text-xl font-bold">{summary.data.pending}</dd>
+              <dd className="text-lg font-semibold tracking-tight">{summary.data.pending}</dd>
             </div>
             <div>
               <dt className="text-muted">Em conflito</dt>
-              <dd className="text-xl font-bold">{summary.data.conflicts}</dd>
+              <dd className="text-lg font-semibold tracking-tight">{summary.data.conflicts}</dd>
             </div>
             <div>
               <dt className="text-muted">Aprovadas</dt>
-              <dd className="text-xl font-bold">{summary.data.approved}</dd>
+              <dd className="text-lg font-semibold tracking-tight">{summary.data.approved}</dd>
             </div>
             <div>
               <dt className="text-muted">Rejeitadas</dt>
-              <dd className="text-xl font-bold">{summary.data.rejected}</dd>
+              <dd className="text-lg font-semibold tracking-tight">{summary.data.rejected}</dd>
             </div>
             <div>
               <dt className="text-muted">Precisão dos sinais</dt>
-              <dd className="text-xl font-bold">{summary.data.precision === null ? "—" : pct.format(summary.data.precision)}</dd>
+              <dd className="text-lg font-semibold tracking-tight">{summary.data.precision === null ? "—" : pct.format(summary.data.precision)}</dd>
             </div>
           </dl>
           <p className="mt-3 text-sm text-muted">

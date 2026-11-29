@@ -9,6 +9,10 @@ test.skip(!process.env["E2E_SCREENSHOTS"], "capturas só sob demanda (E2E_SCREEN
 const SHOTS = [
   { path: "", name: "visao-geral" },
   { path: "/leads", name: "leads" },
+  { path: "/pipeline", name: "pipeline" },
+  { path: "/messages", name: "mensagens" },
+  { path: "/radar", name: "radar" },
+  { path: "/evidences", name: "evidencias" },
   { path: "/settings/appearance", name: "aparencia" },
 ];
 
@@ -22,7 +26,8 @@ for (const theme of ["light", "dark"] as const) {
     await seedEvidence(workspace.id, leadId, "HTTPS_VALID", { valid: false });
     await seedLead(workspace.id, { name: "Odonto Vila Mariana" });
     const device = info.project.name;
-    for (const shot of SHOTS) {
+    const shots = [...SHOTS, { path: `/leads/${leadId}`, name: "lead" }];
+    for (const shot of shots) {
       await page.goto(`${workspace.base}${shot.path}`);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await page.screenshot({

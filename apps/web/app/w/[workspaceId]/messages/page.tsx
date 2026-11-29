@@ -4,7 +4,7 @@ import { FOLLOW_UP_DEFAULT_DAYS, MESSAGE_CHANNEL_LABELS, canWrite } from "@prosp
 import type { Metadata } from "next";
 import Link from "next/link";
 import { z } from "zod";
-import { Card, buttonStyles } from "@/components/ui";
+import { Card, IconChip, buttonStyles } from "@/components/ui";
 import { loadWorkspace } from "@/lib/workspace";
 import { ConfirmSendForm, CopyButton, DiscardButton, FollowUpActions } from "./message-forms";
 
@@ -36,7 +36,7 @@ export default async function MessagesPage({
     <div className="flex max-w-5xl flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Mensagens</h1>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">Mensagens</h1>
           <p className="mt-1 text-sm text-muted">
             O sistema só prepara o texto. Você envia pelo seu e-mail ou WhatsApp e confirma aqui; nada é disparado automaticamente.
           </p>
@@ -47,7 +47,10 @@ export default async function MessagesPage({
       </div>
 
       <Card>
-        <h2 className="text-lg font-medium">Follow-ups pendentes</h2>
+        <h2 className="flex items-center gap-2.5 text-base font-semibold tracking-tight">
+          <IconChip name="calendar" size="sm" />
+          Follow-ups pendentes
+        </h2>
         {!followUps.ok ? (
           <p role="alert" className="mt-2 text-danger">
             {followUps.error.message}
@@ -59,7 +62,7 @@ export default async function MessagesPage({
             {followUps.data.items.map((f) => (
               <li key={f.id} className="flex flex-wrap items-start justify-between gap-3 border-t border-border pt-3 text-sm">
                 <div>
-                  <Link href={`${base}/leads/${f.leadId}`} className="font-medium text-primary underline">
+                  <Link href={`${base}/leads/${f.leadId}`} className="font-medium hover:text-primary hover:underline">
                     {f.leadName}
                   </Link>
                   <p className={f.overdue ? "text-danger" : "text-muted"}>
@@ -79,7 +82,7 @@ export default async function MessagesPage({
       </Card>
 
       <section className="flex flex-col gap-4" aria-labelledby="drafts-title">
-        <h2 id="drafts-title" className="text-lg font-medium">
+        <h2 id="drafts-title" className="text-base font-semibold tracking-tight">
           Rascunhos
         </h2>
         {!drafts.ok ? (
@@ -138,7 +141,10 @@ export default async function MessagesPage({
       </section>
 
       <Card>
-        <h2 className="text-lg font-medium">Enviadas recentemente</h2>
+        <h2 className="flex items-center gap-2.5 text-base font-semibold tracking-tight">
+          <IconChip name="send" size="sm" />
+          Enviadas recentemente
+        </h2>
         {sent.ok && sent.data.items.length > 0 ? (
           <ul className="mt-3 flex flex-col gap-2 text-sm">
             {sent.data.items.map((m) => (
