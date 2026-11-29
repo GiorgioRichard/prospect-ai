@@ -220,3 +220,12 @@ export {
   type PilotPlanBody,
   type UpdatePilotPlanBody,
 } from "./pilot.js";
+export {
+  appearanceColorsSchema,
+  appearanceSchema,
+  hexColorSchema,
+  updateAppearanceBodySchema,
+  type Appearance,
+  type AppearanceColorsBody,
+  type UpdateAppearanceBody,
+} from "./appearance.js";

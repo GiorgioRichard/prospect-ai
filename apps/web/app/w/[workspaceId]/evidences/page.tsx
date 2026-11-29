@@ -46,7 +46,7 @@ export default async function EvidencesPage({
   return (
     <div className="flex max-w-6xl flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-bold">Revisão de evidências</h1>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Revisão de evidências</h1>
         <p className="mt-1 text-sm text-muted">
           Só evidências aprovadas por uma pessoa e dentro da validade entram no score e no diagnóstico. Aqui aparece a observação mais
           recente de cada sinal que ainda espera decisão.
@@ -114,7 +114,7 @@ export default async function EvidencesPage({
           <p>Nada pendente{signal ? " para este sinal" : ""}. Novas auditorias aparecem aqui para revisão.</p>
         </Card>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+        <div tabIndex={0} className="overflow-x-auto rounded-lg border border-border bg-surface">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Evidências aguardando revisão</caption>
             <thead className="text-muted">

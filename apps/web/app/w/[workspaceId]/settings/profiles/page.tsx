@@ -21,7 +21,7 @@ export default async function ProfilesPage({ params }: { params: Promise<{ works
   return (
     <div className="flex max-w-4xl flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold">Perfis comerciais</h1>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Perfis comerciais</h1>
         {canManage ? (
           <Link href={`${base}/new`} className={buttonStyles.primary}>
             Novo perfil

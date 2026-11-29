@@ -27,7 +27,7 @@ export default async function WorkspaceOverviewPage({
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <h1 className="text-2xl font-bold">Visão geral · {workspace.name}</h1>
+      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Visão geral · {workspace.name}</h1>
       {!hasProfiles && profiles.ok ? (
         <Card>
           <h2 className="text-lg font-medium">Comece pelo perfil comercial</h2>

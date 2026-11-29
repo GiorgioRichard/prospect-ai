@@ -19,7 +19,7 @@ export default async function PipelinePage({ params }: { params: Promise<{ works
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-bold">Pipeline</h1>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Pipeline</h1>
         <p className="mt-1 text-sm text-muted">
           Cada mudança de etapa fica no histórico do lead com autor e data. Use “Mover para…” em cada cartão; Perdido pede o motivo.
         </p>

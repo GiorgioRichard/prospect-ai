@@ -9,6 +9,7 @@ import type { ApiError, HealthResponse } from "@prospect-ai/contracts";
 import type { PrismaClient } from "@prospect-ai/db";
 import { requireAuth, type TokenVerifier } from "./auth.js";
 import { HttpError } from "./http-error.js";
+import { createAppearanceRouter } from "./appearance.js";
 import { createAuditsRouter } from "./audits.js";
 import { createDiagnosticsRouter, createPublicReportsRouter } from "./diagnostics.js";
 import { createDuplicatesRouter } from "./duplicates.js";
@@ -65,6 +66,7 @@ export function createApp(deps: AppDependencies): Express {
     createMessagesRouter(deps.prisma, deps.suppressionKey),
     createDiagnosticsRouter(deps.prisma, deps.suppressionKey),
     createPilotRouter(deps.prisma),
+    createAppearanceRouter(deps.prisma),
   );
   app.use("/v1/workspaces", auth, createWorkspacesRouter(deps.prisma));
 

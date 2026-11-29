@@ -18,7 +18,7 @@ export default async function DiagnosticsPage({ params }: { params: Promise<{ wo
   return (
     <div className="flex max-w-5xl flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-bold">Diagnósticos</h1>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Diagnósticos</h1>
         <p className="mt-1 text-sm text-muted">
           PDFs gerados só com evidências aprovadas e vigentes. Cada versão é imutável; links públicos expiram e podem ser revogados.
           Para gerar, abra um lead.
@@ -33,7 +33,7 @@ export default async function DiagnosticsPage({ params }: { params: Promise<{ wo
           <p className="text-sm text-muted">Nenhum diagnóstico ainda. Aprove evidências de um lead e gere o PDF no detalhe dele.</p>
         </Card>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+        <div tabIndex={0} className="overflow-x-auto rounded-lg border border-border bg-surface">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Diagnósticos do workspace</caption>
             <thead className="text-muted">

@@ -16,7 +16,7 @@ export default async function HomePage() {
   return (
     <main id="conteudo" className="mx-auto max-w-md px-4 py-12">
       <Card>
-        <h1 className="text-xl font-bold">Não foi possível carregar seus workspaces</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Não foi possível carregar seus workspaces</h1>
         <p role="alert" className="mt-2 text-muted">
           {result.error.message} (código {result.error.requestId})
         </p>

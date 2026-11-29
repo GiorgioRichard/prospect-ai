@@ -38,7 +38,7 @@ export default async function RadarPage({
   if (!profile) {
     return (
       <div className="flex max-w-3xl flex-col gap-4">
-        <h1 className="text-2xl font-bold">Radar</h1>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Radar</h1>
         <Card>
           <p>
             O radar usa os serviços, nichos e cidades de um perfil comercial.{" "}
@@ -82,7 +82,7 @@ export default async function RadarPage({
     <div className="flex max-w-6xl flex-col gap-6">
       <AutoRefresh active={run ? isActiveJob(run.status) : false} />
       <div>
-        <h1 className="text-2xl font-bold">Radar</h1>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Radar</h1>
         <p className="mt-1 text-sm text-muted">
           Empresas do perfil ordenadas por score por serviço. O score indica necessidade e aderência observáveis, não probabilidade de
           compra; só evidências aprovadas e dentro da validade contam. Pesos em versão proposta, ainda não calibrada.
@@ -226,7 +226,7 @@ export default async function RadarPage({
         </Card>
       ) : null}
       {items?.ok && items.data.items.length > 0 ? (
-        <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+        <div tabIndex={0} className="overflow-x-auto rounded-lg border border-border bg-surface">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Radar da semana</caption>
             <thead className="text-muted">

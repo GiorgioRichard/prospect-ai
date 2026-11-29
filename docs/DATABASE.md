@@ -18,3 +18,6 @@ Diagnostic é um por lead; DiagnosticVersion guarda evidências escolhidas, snap
 PilotPlan tem no máximo um ACTIVE por workspace (índice único parcial); PilotCost guarda centavos; PilotGateCheck guarda só gates manuais (G3/G4 são calculados); PilotDecision é imutável (SELECT/INSERT) e congela métricas e gates. Triggers impedem mudar plano encerrado e inserir custos ou gates nele. Supressão, templates e pilotos têm FK para Organization com cascata.
 ## Migração
 Gerar SQL em ambiente descartável, revisar constraints e políticas, testar dois tenants e rollback/restauração. Schema é proposta não validada pelo CLI.
+
+## Aparência (E16)
+WorkspaceAppearance: uma linha por workspace (PK organizationId, FK com cascata) com seis cores `#rrggbb` (CHECK no banco), `updatedBy` e `updatedAt`. Sem linha, vale o padrão do design system. RLS no formato do ADR-011: membros leem; OWNER/ADMIN inserem e atualizam com autoria do usuário corrente; sem DELETE pela aplicação (ADR-012).

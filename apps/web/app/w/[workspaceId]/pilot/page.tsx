@@ -52,7 +52,7 @@ export default async function PilotPage({ params }: { params: Promise<{ workspac
   return (
     <div className="flex max-w-6xl flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-bold">Piloto</h1>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Piloto</h1>
         <p className="mt-1 text-sm text-muted">
           Métricas do PRD calculadas a partir dos dados do workspace, sem promessa de conversão. Se um gate falha, não se avança pelo
           calendário (ROADMAP).
@@ -132,7 +132,7 @@ export default async function PilotPage({ params }: { params: Promise<{ workspac
 
           <Card>
             <h2 className="text-lg font-medium">Cobertura de campos e fontes</h2>
-            <div className="mt-3 overflow-x-auto">
+            <div tabIndex={0} className="mt-3 overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <caption className="sr-only">Cobertura de campos por segmento</caption>
                 <thead className="text-muted">

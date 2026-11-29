@@ -48,7 +48,7 @@ export default async function DuplicatesPage({ params }: { params: Promise<{ wor
       <Link href={`/w/${workspace.id}/leads`} className="text-sm text-primary underline">
         ← Leads
       </Link>
-      <h1 className="text-2xl font-bold">Possíveis duplicatas</h1>
+      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Possíveis duplicatas</h1>
       <p className="text-muted">
         Empresas com o mesmo nome na mesma cidade, sem site, telefone ou CNPJ em comum. Ao juntar, o registro mais antigo
         é mantido, recebe os dados que faltavam e as fontes do outro; o mais recente é removido. A junção não pode ser

@@ -46,7 +46,7 @@ export default async function LeadsPage({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold">Leads</h1>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Leads</h1>
         <div className="flex flex-wrap items-start gap-2">
           {canWrite(workspace.role) ? <AuditPendingButton workspaceId={workspace.id} idempotencyKey={randomUUID()} /> : null}
           <Link href={`${base}/duplicates`} className={buttonStyles.secondary}>

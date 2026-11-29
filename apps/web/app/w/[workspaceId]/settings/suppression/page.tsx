@@ -18,7 +18,7 @@ export default async function SuppressionPage({ params }: { params: Promise<{ wo
   return (
     <div className="flex max-w-4xl flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-bold">Supressão de contatos</h1>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Supressão de contatos</h1>
         <p className="mt-1 text-sm text-muted">
           Contatos que pediram para não ser contatados. Guardamos só uma impressão digital criptográfica (HMAC) do e-mail ou telefone,
           nunca o contato em si; por isso ele não aparece na lista. Vale para leads de qualquer fonte, inclusive os que chegarem depois.
@@ -41,7 +41,8 @@ export default async function SuppressionPage({ params }: { params: Promise<{ wo
         ) : result.data.items.length === 0 ? (
           <p className="mt-2 text-sm text-muted">Nenhum contato suprimido.</p>
         ) : (
-          <table className="mt-3 w-full text-left text-sm">
+          <div tabIndex={0} className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[32rem] text-left text-sm">
             <caption className="sr-only">Contatos suprimidos</caption>
             <thead className="text-muted">
               <tr>
@@ -61,7 +62,8 @@ export default async function SuppressionPage({ params }: { params: Promise<{ wo
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
         )}
       </Card>
     </div>

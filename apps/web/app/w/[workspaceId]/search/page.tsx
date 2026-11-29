@@ -25,7 +25,7 @@ export default async function SearchPage({ params }: { params: Promise<{ workspa
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
-      <h1 className="text-2xl font-bold">Buscar empresas</h1>
+      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Buscar empresas</h1>
       <Card>
         {!canWrite(workspace.role) ? (
           <p>Leitores podem acompanhar as buscas, mas não iniciá-las.</p>

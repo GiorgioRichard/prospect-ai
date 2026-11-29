@@ -67,7 +67,7 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
       <Link href={`/w/${workspace.id}/leads`} className="text-sm text-primary underline">
         ← Leads
       </Link>
-      <h1 className="text-2xl font-bold">{lead.name}</h1>
+      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{lead.name}</h1>
 
       <Card>
         <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
@@ -270,7 +270,7 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
             calibrados). Indica necessidade e aderência observáveis, não interesse de compra.
           </p>
           {scoresResult.data.profiles.map((p) => (
-            <div key={p.profileId} className="mt-4 overflow-x-auto">
+            <div key={p.profileId} tabIndex={0} className="mt-4 overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <caption className="pb-2 text-left font-medium">Perfil: {p.profileName}</caption>
                 <thead className="text-muted">
@@ -326,7 +326,7 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
         </div>
         {!lead.website ? <p className="mt-4 text-sm">Este lead não tem site cadastrado.</p> : null}
         {lead.evidences.length > 0 ? (
-          <div className="mt-4 overflow-x-auto">
+          <div tabIndex={0} className="mt-4 overflow-x-auto">
             <table className="w-full text-left text-sm">
               <caption className="sr-only">Evidências mais recentes por sinal</caption>
               <thead className="text-muted">

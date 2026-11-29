@@ -1,5 +1,14 @@
 # Changelog
 
+## Não lançado — E16 UI responsiva, tema claro/escuro e aparência por workspace
+- ADR-012 (aguardando aprovação): tokens CSS como contrato; tema `light | dark | system` no cookie `pa-theme` lido no servidor (`data-theme` no `<html>`, sem script inline); cores por workspace em `WorkspaceAppearance` com RLS no formato do ADR-011 e `CHECK #rrggbb`; contraste WCAG AA conferido no domínio e imposto na API; variáveis injetadas num `<style nonce>` gerado só de cores validadas.
+- Shell novo: barra lateral fixa a partir de 1024 px e gaveta `<dialog>` com botão de menu abaixo disso; menu em grupos (Prospecção, Contato, Qualidade); Configurações num item fixo no rodapé, com abas (Perfis comerciais, Membros, Supressão, Aparência); rodapé com e-mail, Sair e alternador sol/lua.
+- Configurações › Aparência: tema (claro, escuro, seguir o sistema); fundo e destaque de cada tema e cores do e-mail HTML com 13 pares de contraste checados ao digitar (Salvar bloqueado e par/razão no campo); prévia dos dois temas e da mensagem em WhatsApp (formatação) e e-mail HTML com o template do workspace e dados de exemplo; "Copiar HTML do e-mail" para o envio manual. Nada é enviado pelo sistema.
+- API: `GET/PUT /v1/workspaces/:id/appearance` (PUT só OWNER/ADMIN; 422 com campo, par e razão quando o contraste falha). OpenAPI 0.13.0.
+- Paleta nova com acento laranja AA nos dois temas (#c2410c claro, #fb923c escuro), tokens `surface-2` e de estado (`danger`, `success`, `warning`, `info` e fundos), primitivos `PageHeader`, `FormSection`, `StatusPill`, `TableScroll`, `TabNav`; alvos de 44 px no celular; títulos maiores; tabelas roláveis no próprio contêiner focável.
+- Ícones: Material Design Line (Iconify `line-md` 1.2.16, MIT) gerados em SVG inline por `npm run icons -w @prospect-ai/web`, animações congeladas, sem CDN; `@phosphor-icons/react` removido. Nova dependência de desenvolvimento: `@iconify-json/line-md` 1.2.16 (MIT).
+- Testes: 446 no total (domínio 106, banco 54, contratos 7, provedores 95, API 107, web 48, worker 29); e2e 18 (tema e persistência, sistema escuro, axe no tema escuro, contraste bloqueando e cor aplicada pela CSP de produção, prévias WhatsApp/e-mail, gaveta em 375 px, mais telas em 375 px e no axe). Capturas sob demanda com `E2E_SCREENSHOTS=1` em `docs/screenshots/e16`.
+
 ## Não lançado — E11c desempenho com muitos leads
 - ADR-011 (complementa o ADR-006, aguardando aprovação): as 78 policies RLS comparam `organizationId` com a lista de workspaces do usuário calculada uma vez por consulta (`app.member_org_ids()` / `app.role_org_ids(papéis)`, SECURITY DEFINER, falha fechada), em vez de chamar `app.is_member`/`app.has_role` em cada linha. Mesmas regras; teste de regressão impede policy nova com chamada por linha.
 - Índice `Lead (organizationId, createdAt DESC, id DESC)` para a listagem padrão.
