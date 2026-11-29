@@ -6,6 +6,8 @@ import {
   auditJobPayloadSchema,
   auditJobResultSchema,
   createSearchJobBodySchema,
+  diagnosticJobPayloadSchema,
+  diagnosticJobResultSchema,
   idempotencyKeySchema,
   importJobPayloadSchema,
   jobErrorSchema,
@@ -68,7 +70,16 @@ export function toJob(row: JobRow): Job {
               return r.success ? r.data : null;
             })(),
           }
-        : row.type === "RADAR"
+        : row.type === "DIAGNOSTIC"
+          ? {
+              type: "DIAGNOSTIC" as const,
+              payload: diagnosticJobPayloadSchema.parse(row.payload),
+              result: (() => {
+                const r = diagnosticJobResultSchema.safeParse(row.result);
+                return r.success ? r.data : null;
+              })(),
+            }
+          : row.type === "RADAR"
           ? {
               type: "RADAR" as const,
               payload: radarJobPayloadSchema.parse(row.payload),

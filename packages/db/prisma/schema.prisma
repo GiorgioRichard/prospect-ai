@@ -118,6 +118,7 @@ model Lead {
   radarItems     RadarItem[]
   messages       Message[]
   followUps      FollowUp[]
+  diagnostics    Diagnostic[]
   sources        LeadSource[]
   events         LeadEvent[]
   duplicateOf    LeadDuplicateCandidate[] @relation("candidateLead")
@@ -177,6 +178,8 @@ model Job {
   updatedAt       DateTime     @default(now()) @updatedAt
 
   radarRuns       RadarRun[]
+
+  diagnosticVersions DiagnosticVersion[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, type, idempotencyKey])
@@ -417,4 +420,62 @@ model RadarFeedback {
 
   @@unique([itemId, userId])
   @@index([organizationId, itemId])
+}
+
+/// Diagnóstico do lead (E10; ADR-010). O conteúdo fica em versões imutáveis.
+model Diagnostic {
+  id             String              @id @default(uuid()) @db.Uuid
+  organizationId String              @db.Uuid
+  leadId         String              @db.Uuid
+  lead           Lead                @relation(fields: [organizationId, leadId], references: [organizationId, id], onDelete: Cascade)
+  currentVersion Int                 @default(0)
+  createdBy      String              @db.Uuid
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @default(now()) @updatedAt
+  versions       DiagnosticVersion[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, leadId])
+}
+
+/// Versão imutável: evidências escolhidas, snapshot do conteúdo e o PDF (gerado uma única vez pelo worker).
+model DiagnosticVersion {
+  id             String            @id @default(uuid()) @db.Uuid
+  organizationId String            @db.Uuid
+  diagnosticId   String            @db.Uuid
+  diagnostic     Diagnostic        @relation(fields: [organizationId, diagnosticId], references: [organizationId, id], onDelete: Cascade)
+  version        Int
+  evidenceIds    String[]          @db.Uuid
+  status         String            @default("PENDING")
+  content        Json?
+  pdf            Bytes?
+  pdfSha256      String?           @db.Char(64)
+  pdfBytes       Int?
+  jobId          String            @db.Uuid
+  job            Job               @relation(fields: [organizationId, jobId], references: [organizationId, id], onDelete: Cascade)
+  createdBy      String            @db.Uuid
+  createdAt      DateTime          @default(now())
+  readyAt        DateTime?
+  shares         DiagnosticShare[]
+
+  @@unique([organizationId, id])
+  @@unique([diagnosticId, version])
+}
+
+/// Link público revogável: só o hash do token é guardado.
+model DiagnosticShare {
+  id             String            @id @default(uuid()) @db.Uuid
+  organizationId String            @db.Uuid
+  versionId      String            @db.Uuid
+  version        DiagnosticVersion @relation(fields: [organizationId, versionId], references: [organizationId, id], onDelete: Cascade)
+  tokenHash      String            @unique @db.Char(64)
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  revokedBy      String?           @db.Uuid
+  accessCount    Int               @default(0)
+  lastAccessedAt DateTime?
+  createdBy      String            @db.Uuid
+  createdAt      DateTime          @default(now())
+
+  @@index([organizationId, versionId])
 }

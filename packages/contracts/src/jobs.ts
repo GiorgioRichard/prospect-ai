@@ -8,7 +8,7 @@ export const jobStatusSchema = z.enum(["QUEUED", "RUNNING", "SUCCEEDED", "PARTIA
 export type JobStatus = z.infer<typeof jobStatusSchema>;
 export const ACTIVE_JOB_STATUSES: readonly JobStatus[] = ["QUEUED", "RUNNING"];
 
-export const jobTypeSchema = z.enum(["OSM_SEARCH", "CSV_IMPORT", "AUDIT", "RADAR"]);
+export const jobTypeSchema = z.enum(["OSM_SEARCH", "CSV_IMPORT", "AUDIT", "RADAR", "DIAGNOSTIC"]);
 export type JobType = z.infer<typeof jobTypeSchema>;
 
 /** Header Idempotency-Key (docs/API.md): obrigatório na criação de jobs. */
@@ -127,6 +127,18 @@ export const radarJobResultSchema = z.object({
 });
 export type RadarJobResult = z.infer<typeof radarJobResultSchema>;
 
+/** Diagnóstico em PDF (E10). */
+export const diagnosticJobPayloadSchema = z.object({ diagnosticId: z.uuid(), versionId: z.uuid() });
+export type DiagnosticJobPayload = z.infer<typeof diagnosticJobPayloadSchema>;
+
+export const diagnosticJobResultSchema = z.object({
+  versionId: z.uuid(),
+  version: z.number().int().min(1),
+  issues: z.number().int().min(0),
+  pdfBytes: z.number().int().min(0),
+});
+export type DiagnosticJobResult = z.infer<typeof diagnosticJobResultSchema>;
+
 const jobBaseShape = {
   id: z.uuid(),
   status: jobStatusSchema,
@@ -154,5 +166,11 @@ export const jobSchema = z.discriminatedUnion("type", [
   }),
   z.object({ ...jobBaseShape, type: z.literal("AUDIT"), payload: auditJobPayloadSchema, result: auditJobResultSchema.nullable() }),
   z.object({ ...jobBaseShape, type: z.literal("RADAR"), payload: radarJobPayloadSchema, result: radarJobResultSchema.nullable() }),
+  z.object({
+    ...jobBaseShape,
+    type: z.literal("DIAGNOSTIC"),
+    payload: diagnosticJobPayloadSchema,
+    result: diagnosticJobResultSchema.nullable(),
+  }),
 ]);
 export type Job = z.infer<typeof jobSchema>;

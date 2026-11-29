@@ -3,6 +3,7 @@ import {
   leadDetailSchema,
   leadEventSchema,
   leadContactStatusSchema,
+  leadDiagnosticSchema,
   leadEvidenceHistorySchema,
   leadScoresSchema,
   pageSchema,
@@ -21,6 +22,8 @@ import { describeLeadEvent } from "@/lib/pipeline";
 import { loadWorkspace } from "@/lib/workspace";
 import { ReviewForm } from "../../evidences/review-form";
 import { OptOutForm, PrepareMessageForm, ScheduleFollowUpForm } from "../../messages/message-forms";
+import { GenerateDiagnosticForm, RevokeShareButton, ShareForm } from "../../diagnostics/diagnostic-forms";
+import { AutoRefresh } from "../../jobs/[jobId]/job-live";
 import { MoveStageForm, NoteForm } from "../../pipeline/stage-forms";
 import { AuditLeadButton } from "../audit-buttons";
 
@@ -34,13 +37,14 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
   const { workspaceId, leadId } = await params;
   if (!z.uuid().safeParse(leadId).success) notFound();
   const { workspace, api, userId } = await loadWorkspace(workspaceId);
-  const [result, historyResult, scoresResult, eventsResult, contactResult, templatesResult] = await Promise.all([
+  const [result, historyResult, scoresResult, eventsResult, contactResult, templatesResult, diagnosticResult] = await Promise.all([
     api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}`, leadDetailSchema),
     api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}/evidences`, leadEvidenceHistorySchema),
     api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}/scores`, leadScoresSchema),
     api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}/events?limit=50`, pageSchema(leadEventSchema)),
     api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}/contact-status`, leadContactStatusSchema),
     api.get(`/v1/workspaces/${workspace.id}/message-templates`, templateListSchema),
+    api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}/diagnostic`, leadDiagnosticSchema),
   ]);
   if (!result.ok) {
     if (result.status === 404) notFound();
@@ -54,6 +58,9 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
   }
   const address = [lead.street, lead.houseNumber, lead.district].filter(Boolean).join(", ");
   const writer = canWrite(workspace.role);
+  const verified = lead.evidences.filter((e) => e.status === "HUMAN_VERIFIED");
+  const diagnostic = diagnosticResult.ok ? diagnosticResult.data : null;
+  const blocked = contactResult.ok && contactResult.data.suppressed;
 
   return (
     <div className="flex max-w-5xl flex-col gap-6">
@@ -83,6 +90,90 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
               .join(", ") || "—"}
           </dd>
         </dl>
+      </Card>
+
+      <Card>
+        <div id="diagnostico" className="flex flex-col gap-4">
+          <AutoRefresh active={Boolean(diagnostic?.versions.some((v) => v.status === "PENDING"))} />
+          <div>
+            <h2 className="text-lg font-medium">Diagnóstico em PDF</h2>
+            <p className="mt-1 text-sm text-muted">
+              Só entram evidências aprovadas e dentro da validade, com fonte e data. Cada versão é imutável; para corrigir, gere outra.
+            </p>
+          </div>
+          {writer ? (
+            verified.length > 0 ? (
+              <GenerateDiagnosticForm
+                workspaceId={workspace.id}
+                leadId={lead.id}
+                idempotencyKey={randomUUID()}
+                evidences={SIGNAL_CODES.flatMap((code) => {
+                  const ev = verified.find((e) => e.signalCode === code);
+                  return ev
+                    ? [{ id: ev.id, label: SIGNAL_LABELS[code], detail: describeEvidence(ev), issue: readingOf(ev) === "issue" }]
+                    : [];
+                })}
+              />
+            ) : (
+              <p className="text-sm text-muted">Aprove evidências da auditoria (abaixo ou em Revisão de evidências) para gerar o diagnóstico.</p>
+            )
+          ) : null}
+          {diagnostic && diagnostic.versions.length > 0 ? (
+            <ul className="flex flex-col gap-4">
+              {diagnostic.versions.map((v) => (
+                <li key={v.id} className="rounded-md border border-border p-4 text-sm">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="font-medium">
+                      Versão {v.version}{" "}
+                      <span className="font-normal text-muted">
+                        · {dateTime.format(new Date(v.createdAt))} · {v.evidenceCount} evidências
+                        {v.issues !== null ? ` · ${v.issues} pontos de atenção` : ""}
+                      </span>
+                    </p>
+                    {v.status === "READY" ? (
+                      <a href={`/w/${workspace.id}/diagnostics/${v.id}/pdf`} className="text-primary underline">
+                        Baixar PDF
+                      </a>
+                    ) : (
+                      <span className={v.status === "FAILED" ? "text-danger" : "text-muted"}>
+                        {v.status === "FAILED" ? "Falhou (veja o job)" : "Em preparação…"}
+                      </span>
+                    )}
+                  </div>
+                  {v.status === "READY" && writer && diagnostic.id ? (
+                    <div className="mt-3">
+                      {blocked ? (
+                        <p className="text-danger">Contato bloqueado (opt-out): não é possível criar link.</p>
+                      ) : (
+                        <ShareForm workspaceId={workspace.id} diagnosticId={diagnostic.id} versionId={v.id} leadId={lead.id} />
+                      )}
+                    </div>
+                  ) : null}
+                  {v.shares.length > 0 ? (
+                    <ul className="mt-3 flex flex-col gap-2">
+                      {v.shares.map((s) => (
+                        <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
+                          <span>
+                            Link criado em {dateTime.format(new Date(s.createdAt))} ·{" "}
+                            {s.status === "ACTIVE"
+                              ? `vale até ${dateTime.format(new Date(s.expiresAt))}`
+                              : s.status === "REVOKED"
+                                ? "revogado"
+                                : "expirado"}{" "}
+                            · aberto {s.accessCount} {s.accessCount === 1 ? "vez" : "vezes"}
+                          </span>
+                          {s.status === "ACTIVE" && writer ? (
+                            <RevokeShareButton workspaceId={workspace.id} shareId={s.id} leadId={lead.id} />
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
       </Card>
 
       <Card>

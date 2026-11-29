@@ -10,6 +10,7 @@ import type { PrismaClient } from "@prospect-ai/db";
 import { requireAuth, type TokenVerifier } from "./auth.js";
 import { HttpError } from "./http-error.js";
 import { createAuditsRouter } from "./audits.js";
+import { createDiagnosticsRouter, createPublicReportsRouter } from "./diagnostics.js";
 import { createDuplicatesRouter } from "./duplicates.js";
 import { createEvidencesRouter } from "./evidences.js";
 import { createImportsRouter } from "./imports.js";
@@ -42,6 +43,9 @@ export function createApp(deps: AppDependencies): Express {
     res.json(body);
   });
 
+  // Rotas públicas separadas (API.md): sem autenticação, sem contexto de workspace.
+  app.use("/public", createPublicReportsRouter(deps.prisma));
+
   const auth = requireAuth(deps.verifyToken);
   app.use("/v1/municipalities", auth, createMunicipalitiesRouter(deps.prisma));
   app.use("/v1/workspaces/:workspaceId/profiles", auth, createProfilesRouter(deps.prisma));
@@ -58,6 +62,7 @@ export function createApp(deps: AppDependencies): Express {
     createPipelineRouter(deps.prisma),
     createSuppressionRouter(deps.prisma, deps.suppressionKey),
     createMessagesRouter(deps.prisma, deps.suppressionKey),
+    createDiagnosticsRouter(deps.prisma, deps.suppressionKey),
   );
   app.use("/v1/workspaces", auth, createWorkspacesRouter(deps.prisma));
 

@@ -133,3 +133,21 @@ export {
   type TemplateField,
   type TemplateValues,
 } from "./messaging.js";
+export {
+  DIAGNOSTIC_MAX_EVIDENCES,
+  DIAGNOSTIC_TEMPLATE_VERSION,
+  RECOMMENDATIONS,
+  SHARE_DEFAULT_DAYS,
+  SHARE_MAX_DAYS,
+  buildDiagnosticContent,
+  checkSelection,
+  createShareToken,
+  describeObservation,
+  hashShareToken,
+  isShareTokenFormat,
+  plainText,
+  type DiagnosticContent,
+  type DiagnosticEvidenceInput,
+  type DiagnosticFinding,
+  type SelectionCheck,
+} from "./diagnostic.js";

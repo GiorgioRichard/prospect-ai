@@ -27,6 +27,7 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
   const isImport = job.type === "CSV_IMPORT";
   const isAudit = job.type === "AUDIT";
   const isRadar = job.type === "RADAR";
+  const isDiagnostic = job.type === "DIAGNOSTIC";
 
   // Nomes das cidades para a tabela de cobertura (só buscas).
   const cityIds = job.type === "OSM_SEARCH" ? job.payload.municipalityIds.slice(0, 100) : [];
@@ -49,7 +50,7 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
         {isRadar ? "← Radar" : isImport || isAudit ? "← Leads" : "← Buscar empresas"}
       </Link>
       <h1 className="text-2xl font-bold">
-        {isImport ? "Importação de CSV" : isAudit ? "Auditoria de sites" : isRadar ? "Radar semanal" : "Busca de empresas"}
+        {isImport ? "Importação de CSV" : isAudit ? "Auditoria de sites" : isRadar ? "Radar semanal" : isDiagnostic ? "Diagnóstico em PDF" : "Busca de empresas"}
       </h1>
 
       <Card>
@@ -82,6 +83,15 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
                 )}
               </dd>
             </>
+          ) : job.type === "DIAGNOSTIC" ? (
+            <>
+              <dt className="text-muted">Diagnóstico</dt>
+              <dd>
+                <Link href={`${base}/diagnostics`} className="text-primary underline">
+                  Ver diagnósticos
+                </Link>
+              </dd>
+            </>
           ) : job.type === "RADAR" ? (
             <>
               <dt className="text-muted">Semana</dt>
@@ -92,7 +102,7 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
               <dt className="text-muted">Nichos</dt>
               <dd>{job.payload.niches.map((n) => NICHES[n].label).join(", ")}</dd>
             </>
-          ) : (
+          ) : job.type === "CSV_IMPORT" ? (
             <>
               <dt className="text-muted">Arquivo</dt>
               <dd className="break-all">{job.payload.fileName}</dd>
@@ -114,7 +124,7 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
                 </>
               ) : null}
             </>
-          )}
+          ) : null}
           <dt className="text-muted">Tentativas</dt>
           <dd>{job.attempts}</dd>
         </dl>
@@ -139,6 +149,15 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
               revisão humana
             </Link>{" "}
             antes de uso comercial.
+          </p>
+        </Card>
+      ) : null}
+
+      {job.type === "DIAGNOSTIC" && job.result ? (
+        <Card>
+          <h2 className="text-lg font-medium">Resultado</h2>
+          <p className="mt-2 text-sm">
+            Versão {job.result.version} pronta · {job.result.issues} pontos de atenção · {Math.round(job.result.pdfBytes / 1024)} KB
           </p>
         </Card>
       ) : null}

@@ -20,6 +20,15 @@ export async function proxy(request: NextRequest) {
 
   let response = NextResponse.next({ request: { headers: requestHeaders } });
 
+  // Link público do diagnóstico (/r/<token>): sem sessão nem cookies (ADR-010).
+  if (request.nextUrl.pathname.startsWith("/r/")) {
+    const publicResponse = NextResponse.next({ request: { headers: requestHeaders } });
+    publicResponse.headers.set("Content-Security-Policy", csp);
+    publicResponse.headers.set("Referrer-Policy", "no-referrer");
+    publicResponse.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return publicResponse;
+  }
+
   const env = getServerEnv();
   const supabase = createServerClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, {
     cookieOptions: SESSION_COOKIE_OPTIONS,
