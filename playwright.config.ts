@@ -34,7 +34,7 @@ export default defineConfig({
   },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: /mobile\.spec\.ts/ },
-    { name: "mobile", use: { ...devices["Pixel 7"], viewport: { width: 375, height: 812 } }, testMatch: /mobile\.spec\.ts/ },
+    { name: "mobile", use: { ...devices["Pixel 7"], viewport: { width: 375, height: 812 } }, testMatch: /(mobile|screenshots)\.spec\.ts/ },
   ],
   webServer: [
     { command: "node e2e/fake-services.mjs", url: `${E2E.authUrl}/health`, reuseExistingServer: false },

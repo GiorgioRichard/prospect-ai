@@ -49,7 +49,7 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
       >
         {isRadar ? "← Radar" : isImport || isAudit ? "← Leads" : "← Buscar empresas"}
       </Link>
-      <h1 className="text-2xl font-bold">
+      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
         {isImport ? "Importação de CSV" : isAudit ? "Auditoria de sites" : isRadar ? "Radar semanal" : isDiagnostic ? "Diagnóstico em PDF" : "Busca de empresas"}
       </h1>
 
@@ -184,7 +184,7 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
               possíveis duplicatas para revisar
             </Link>
           </p>
-          {job.result.coverage.length > 0 ? <div className="mt-4 overflow-x-auto">
+          {job.result.coverage.length > 0 ? <div tabIndex={0} className="mt-4 overflow-x-auto">
             <table className="w-full text-left text-sm">
               <caption className="sr-only">Cobertura de campos por cidade e nicho</caption>
               <thead className="text-muted">

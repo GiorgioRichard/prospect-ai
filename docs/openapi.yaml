@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Prospect AI API
-  version: 0.12.0
+  version: 0.13.0
   description: >
-    Contratos v1 implementados até o E11 (piloto, métricas e decisão go/no-go). Fonte de verdade dos
+    Contratos v1 implementados até o E16 (aparência por workspace). Fonte de verdade dos
     schemas: packages/contracts (Zod). Regras gerais em docs/API.md.
 servers:
   - url: http://localhost:4000
@@ -1055,6 +1055,25 @@ paths:
         "200": { description: text/csv }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/appearance:
+    parameters: [{ $ref: "#/components/parameters/workspaceId" }]
+    get:
+      summary: Cores do workspace (membros); sem cores salvas devolve o padrão com isDefault true
+      responses:
+        "200": { description: Aparência, content: { application/json: { schema: { $ref: "#/components/schemas/Appearance" } } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      summary: Substitui as cores (OWNER/ADMIN). Recusa com 422 qualquer par abaixo de 4,5:1 (ADR-012); details lista campo, par e razão
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AppearanceColors" } } }
+      responses:
+        "200": { description: Aparência salva, content: { application/json: { schema: { $ref: "#/components/schemas/Appearance" } } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
   /v1/workspaces/{workspaceId}/duplicates:
     parameters: [{ $ref: "#/components/parameters/workspaceId" }]
     get:
@@ -1266,6 +1285,25 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    HexColor: { type: string, pattern: "^#[0-9a-fA-F]{6}$", description: "Devolvida em minúsculas" }
+    AppearanceColors:
+      type: object
+      additionalProperties: false
+      required: [lightBackground, lightPrimary, darkBackground, darkPrimary, emailHeader, emailAccent]
+      properties:
+        lightBackground: { $ref: "#/components/schemas/HexColor" }
+        lightPrimary: { $ref: "#/components/schemas/HexColor" }
+        darkBackground: { $ref: "#/components/schemas/HexColor" }
+        darkPrimary: { $ref: "#/components/schemas/HexColor" }
+        emailHeader: { $ref: "#/components/schemas/HexColor" }
+        emailAccent: { $ref: "#/components/schemas/HexColor" }
+    Appearance:
+      type: object
+      required: [colors, isDefault, updatedAt]
+      properties:
+        colors: { $ref: "#/components/schemas/AppearanceColors" }
+        isDefault: { type: boolean }
+        updatedAt: { type: [string, "null"], format: date-time }
     Role: { type: string, enum: [OWNER, ADMIN, MEMBER, VIEWER] }
     Evidence:
       type: object

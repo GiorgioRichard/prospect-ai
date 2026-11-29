@@ -36,7 +36,7 @@ export default async function MessagesPage({
     <div className="flex max-w-5xl flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">Mensagens</h1>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Mensagens</h1>
           <p className="mt-1 text-sm text-muted">
             O sistema só prepara o texto. Você envia pelo seu e-mail ou WhatsApp e confirma aqui; nada é disparado automaticamente.
           </p>

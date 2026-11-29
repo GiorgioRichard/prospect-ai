@@ -19,7 +19,7 @@ export default async function ImportPage({ params }: { params: Promise<{ workspa
       <Link href={base} className="text-sm text-primary underline">
         ← Leads
       </Link>
-      <h1 className="text-2xl font-bold">Importar empresas de um CSV</h1>
+      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Importar empresas de um CSV</h1>
       <Card>
         <h2 className="text-lg font-medium">Formato</h2>
         <p className="mt-2 text-sm">

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Roboto } from "next/font/google";
+import { cookies } from "next/headers";
 import type { ReactNode } from "react";
+import { THEME_COOKIE, parseThemePreference, themeAttribute } from "@/lib/theme";
 import "./globals.css";
 
 const roboto = Roboto({
@@ -16,9 +18,11 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function RootLayout({ children }: { readonly children: ReactNode }) {
+export default async function RootLayout({ children }: { readonly children: ReactNode }) {
+  // Tema resolvido no servidor: sem flash e sem script inline (CSP com nonce).
+  const theme = themeAttribute(parseThemePreference((await cookies()).get(THEME_COOKIE)?.value));
   return (
-    <html lang="pt-BR" className={roboto.variable}>
+    <html lang="pt-BR" className={roboto.variable} data-theme={theme} suppressHydrationWarning>
       <body className="min-h-screen antialiased">
         <a
           href="#conteudo"
