@@ -19,9 +19,9 @@ export default async function TemplatesPage({ params }: { params: Promise<{ work
       <Link href={`/w/${workspace.id}/messages`} className="text-sm text-primary underline">
         ← Mensagens
       </Link>
-      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Templates de mensagem</h1>
+      <h1 className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">Templates de mensagem</h1>
       <Card>
-        <h2 className="text-lg font-medium">Como escrever</h2>
+        <h2 className="text-base font-semibold tracking-tight">Como escrever</h2>
         <ul className="mt-2 list-disc pl-5 text-sm">
           <li>
             Campos: <code>{"{{empresa}}"}</code>, <code>{"{{cidade}}"}</code>, <code>{"{{nicho}}"}</code>, <code>{"{{site}}"}</code> e{" "}
@@ -38,7 +38,7 @@ export default async function TemplatesPage({ params }: { params: Promise<{ work
 
       {manager ? (
         <Card>
-          <h2 className="mb-4 text-lg font-medium">Novo template</h2>
+          <h2 className="mb-4 text-base font-semibold tracking-tight">Novo template</h2>
           <TemplateForm workspaceId={workspace.id} />
         </Card>
       ) : null}
@@ -54,7 +54,7 @@ export default async function TemplatesPage({ params }: { params: Promise<{ work
       ) : (
         result.data.items.map((t) => (
           <Card key={t.id}>
-            <h2 className="text-lg font-medium">
+            <h2 className="text-base font-semibold tracking-tight">
               {t.name} <span className="text-sm text-muted">· {MESSAGE_CHANNEL_LABELS[t.channel]} · versão {t.version}</span>
             </h2>
             <div className="mt-4">

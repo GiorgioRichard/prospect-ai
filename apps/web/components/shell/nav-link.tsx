@@ -24,19 +24,22 @@ export function NavLink({
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm transition-colors lg:min-h-10 ${
+      className={`group flex min-h-11 items-center gap-3 rounded-lg px-2.5 text-sm transition-colors lg:min-h-9 ${
         active
-          ? "bg-surface-2 font-medium text-text"
+          ? "bg-primary-soft font-medium text-primary"
           : "text-muted hover:bg-surface-2 hover:text-text"
       }`}
     >
-      {active ? (
-        <span aria-hidden className="absolute inset-y-2 left-0 w-1 rounded-full bg-primary" />
-      ) : null}
-      <Icon name={icon} size={20} />
+      <Icon
+        name={icon}
+        size={18}
+        className={active ? "" : "text-muted transition-colors group-hover:text-text"}
+      />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {badge ? (
-        <span className="rounded-md bg-info-bg px-1.5 text-xs font-medium text-info">{badge}</span>
+        <span className="rounded-md bg-surface-2 px-1.5 text-xs font-medium text-text tabular-nums">
+          {badge}
+        </span>
       ) : null}
     </Link>
   );

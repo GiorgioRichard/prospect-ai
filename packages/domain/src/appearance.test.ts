@@ -93,8 +93,8 @@ describe("validação de cor", () => {
 
   it("folha de estilo traz os dois temas", () => {
     const css = appearanceStylesheet(DEFAULT_APPEARANCE);
-    expect(css).toContain(":root{--color-bg:#f6f6f4;--color-primary:#c2410c");
-    expect(css).toContain(':root[data-theme="dark"]{--color-bg:#0e0f12');
+    expect(css).toContain(":root{--color-bg:#f5f6fa;--color-primary:#4f46e5");
+    expect(css).toContain(':root[data-theme="dark"]{--color-bg:#0b0c12');
     expect(css).toContain('@media (prefers-color-scheme: dark){:root:not([data-theme="light"])');
     expect(css).not.toMatch(/[<>]/);
   });
@@ -133,7 +133,7 @@ describe("prévia do e-mail HTML", () => {
     expect(html).toContain("&lt;b&gt;Agência&lt;/b&gt;");
     expect(html).toContain("&lt;script&gt;");
     expect(html).not.toContain("<script>");
-    expect(html).toContain("background:#16181d");
+    expect(html).toContain("background:#1e1b4b");
     expect(html.match(/<p style="margin:0 0 16px/g)?.length).toBe(2);
   });
 });

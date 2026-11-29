@@ -210,7 +210,7 @@ function EmailPreview({
         <p className="border-b border-[#e2e4e8] px-4 py-2 text-xs text-[#4a505c]">
           Assunto: <span className="font-medium text-[#15171c]">{message.subject}</span>
         </p>
-        <p className="bg-[var(--pv-email-header,#16181d)] px-5 py-4 text-lg font-bold text-[var(--pv-email-on-header,#fff)]">
+        <p className="bg-[var(--pv-email-header,#1e1b4b)] px-5 py-4 text-lg font-bold text-[var(--pv-email-on-header,#fff)]">
           {workspaceName}
         </p>
         <div className="flex flex-col gap-3 px-5 py-5 text-[15px] leading-relaxed">
@@ -220,13 +220,13 @@ function EmailPreview({
             </p>
           ))}
           <p className="mt-2">
-            <span className="inline-block rounded-lg bg-[var(--pv-email-accent,#c2410c)] px-5 py-3 font-bold text-[var(--pv-email-on-accent,#fff)]">
+            <span className="inline-block rounded-lg bg-[var(--pv-email-accent,#4f46e5)] px-5 py-3 font-bold text-[var(--pv-email-on-accent,#fff)]">
               Responder
             </span>
           </p>
           <p className="mt-2 text-xs text-[#4a505c]">
             Prefere não receber?{" "}
-            <span className="text-[var(--pv-email-accent,#c2410c)] underline">
+            <span className="text-[var(--pv-email-accent,#4f46e5)] underline">
               Cancelar recebimento
             </span>
           </p>
@@ -257,7 +257,7 @@ const THEME_PREVIEW_CLASSES = {
 function ThemePreview({ mode }: { readonly mode: "light" | "dark" }) {
   const c = THEME_PREVIEW_CLASSES[mode];
   return (
-    <div className={`rounded-xl border border-border p-3 ${c.root}`}>
+    <div className={`rounded-2xl border border-border p-3 ${c.root}`}>
       <p className={`mb-2 text-xs font-medium uppercase ${c.muted}`}>
         {mode === "light" ? "Tema claro" : "Tema escuro"}
       </p>
@@ -323,7 +323,7 @@ export function AppearanceForm({
     <div ref={previewRef} className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <form
         action={action}
-        className="min-w-0 rounded-xl border border-border bg-surface px-4 sm:px-6"
+        className="min-w-0 rounded-2xl border border-border bg-surface px-4 sm:px-6"
       >
         <fieldset disabled={!canEdit || pending} className="min-w-0">
           <legend className="sr-only">Cores do workspace</legend>
@@ -378,7 +378,7 @@ export function AppearanceForm({
       </form>
 
       <section aria-labelledby="previa-titulo" className="flex min-w-0 flex-col gap-4">
-        <h2 id="previa-titulo" className="text-lg font-medium">
+        <h2 id="previa-titulo" className="text-base font-semibold tracking-tight">
           Prévia
         </h2>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
@@ -386,7 +386,7 @@ export function AppearanceForm({
           <ThemePreview mode="dark" />
         </div>
 
-        <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
+        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-medium">Mensagem</h3>
             <div

@@ -27,20 +27,20 @@ export const APPEARANCE_FIELD_LABELS: Readonly<Record<AppearanceField, string>> 
   emailAccent: "Botões e links do e-mail",
 };
 
-/** Padrão do design system (docs/DESIGN-SYSTEM.md): laranja ajustado para AA sobre branco e quase-preto. */
+/** Padrão do design system (docs/DESIGN-SYSTEM.md): índigo com contraste AA sobre branco e quase-preto. */
 export const DEFAULT_APPEARANCE: AppearanceColors = {
-  lightBackground: "#f6f6f4",
-  lightPrimary: "#c2410c",
-  darkBackground: "#0e0f12",
-  darkPrimary: "#fb923c",
-  emailHeader: "#16181d",
-  emailAccent: "#c2410c",
+  lightBackground: "#f5f6fa",
+  lightPrimary: "#4f46e5",
+  darkBackground: "#0b0c12",
+  darkPrimary: "#818cf8",
+  emailHeader: "#1e1b4b",
+  emailAccent: "#4f46e5",
 };
 
 /** Cores fixas do tema com que as escolhidas precisam contrastar. */
 export const THEME_FIXED = {
-  light: { surface: "#ffffff", text: "#15171c", muted: "#4a505c" },
-  dark: { surface: "#17191f", text: "#eef0f4", muted: "#a8afbd" },
+  light: { surface: "#ffffff", text: "#11131c", muted: "#555c6e" },
+  dark: { surface: "#14161f", text: "#eceef5", muted: "#a0a7ba" },
   email: { body: "#ffffff" },
 } as const;
 

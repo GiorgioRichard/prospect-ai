@@ -9,7 +9,7 @@ test("tema: sol/lua troca na hora e persiste depois de recarregar", async ({ pag
   await page.goto(workspace.base);
   const html = page.locator("html");
   await expect(html).not.toHaveAttribute("data-theme");
-  expect(await page.evaluate(rootVar("--color-bg"))).toBe("#f6f6f4");
+  expect(await page.evaluate(rootVar("--color-bg"))).toBe("#f5f6fa");
 
   await page.getByRole("button", { name: "Tema escuro" }).click();
   await expect(html).toHaveAttribute("data-theme", "dark");
@@ -17,7 +17,7 @@ test("tema: sol/lua troca na hora e persiste depois de recarregar", async ({ pag
     "aria-pressed",
     "true",
   );
-  expect(await page.evaluate(rootVar("--color-bg"))).toBe("#0e0f12");
+  expect(await page.evaluate(rootVar("--color-bg"))).toBe("#0b0c12");
 
   await page.reload();
   await expect(html).toHaveAttribute("data-theme", "dark");
@@ -31,7 +31,7 @@ test("tema: sem escolha segue o sistema (escuro)", async ({ page, workspace }) =
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(workspace.base);
   await expect(page.locator("html")).not.toHaveAttribute("data-theme");
-  expect(await page.evaluate(rootVar("--color-bg"))).toBe("#0e0f12");
+  expect(await page.evaluate(rootVar("--color-bg"))).toBe("#0b0c12");
   await expect(page.getByRole("button", { name: "Tema escuro" })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -112,7 +112,7 @@ test("aparência: cor sem contraste bloqueia; cor boa salva e vale no workspace 
 
   await page.goto(`${workspace.base}/settings/appearance`);
   await page.getByRole("button", { name: "Restaurar padrão" }).click();
-  await expect(primary).toHaveValue("#c2410c");
+  await expect(primary).toHaveValue("#4f46e5");
 });
 
 test("aparência: prévias de WhatsApp e e-mail HTML com template do workspace", async ({

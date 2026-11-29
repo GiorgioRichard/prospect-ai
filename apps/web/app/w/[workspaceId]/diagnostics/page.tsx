@@ -18,7 +18,7 @@ export default async function DiagnosticsPage({ params }: { params: Promise<{ wo
   return (
     <div className="flex max-w-5xl flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Diagnósticos</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">Diagnósticos</h1>
         <p className="mt-1 text-sm text-muted">
           PDFs gerados só com evidências aprovadas e vigentes. Cada versão é imutável; links públicos expiram e podem ser revogados.
           Para gerar, abra um lead.

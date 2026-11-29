@@ -54,7 +54,7 @@ const OPTIONS: ReadonlyArray<{ value: ResolvedTheme; icon: "sun" | "moon"; label
   { value: "dark", icon: "moon", label: "Tema escuro" },
 ];
 
-/** Alternador sol/lua do rodapé da barra lateral. */
+/** Alternador sol/lua (barra superior no desktop, gaveta no celular). */
 export function ThemeToggle({ initial }: { readonly initial: ThemePreference }) {
   const [preference, choose] = useThemePreference(initial);
   const resolved = useResolvedTheme(preference);
@@ -63,7 +63,7 @@ export function ThemeToggle({ initial }: { readonly initial: ThemePreference }) 
     <div
       role="group"
       aria-label="Tema"
-      className="inline-flex rounded-full border border-border bg-surface-2 p-1"
+      className="inline-flex rounded-lg border border-border bg-surface-2 p-0.5"
     >
       {OPTIONS.map((o) => {
         const active = resolved === o.value;
@@ -75,13 +75,13 @@ export function ThemeToggle({ initial }: { readonly initial: ThemePreference }) 
             aria-label={o.label}
             title={o.label}
             onClick={() => choose(o.value)}
-            className={`inline-flex size-9 items-center justify-center rounded-full transition-colors ${
+            className={`inline-flex size-8 items-center justify-center rounded-md transition-colors ${
               active
-                ? "bg-surface text-text shadow-sm ring-1 ring-border"
+                ? "bg-surface text-text shadow-[var(--shadow-card)] ring-1 ring-border"
                 : "text-muted hover:text-text"
             }`}
           >
-            <Icon name={o.icon} size={18} />
+            <Icon name={o.icon} size={16} />
           </button>
         );
       })}
