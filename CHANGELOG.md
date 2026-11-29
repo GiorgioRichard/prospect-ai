@@ -1,5 +1,14 @@
 # Changelog
 
+## Não lançado — E10 diagnóstico em PDF e link revogável
+- ADR-010: PDF gerado no worker com pdfkit (MIT, sem navegador nem HTML), guardado no Postgres com SHA-256; link público por token aleatório (32 bytes) mostrado uma vez, só o hash no banco; acesso público por função SECURITY DEFINER; sem URL de storage.
+- Diagnóstico só com evidências aprovadas e vigentes do lead, uma por sinal, revalidadas na geração (RF11). Conteúdo: capa com workspace, resumo, o que foi observado, fonte, datas de observação e de conferência, método, sugestão para cada ponto de atenção e aviso de limites. Sem score.
+- Versões imutáveis (trigger; só saem de PENDING uma vez); correção gera nova versão; idempotência por Idempotency-Key.
+- Compartilhamento manual (RF12): validade padrão 30 dias (1 hora a 90 dias), revogação imediata, contador de aberturas; link inválido, expirado ou revogado mostra a mesma página neutra; cabeçalhos no-store, noindex e no-referrer; lead com opt-out não recebe link.
+- API: diagnostics, leads/:id/diagnostic(s), diagnostic-versions/:id/pdf, diagnostics/:id/shares, shares/:id e rota pública /public/reports/:token. OpenAPI 0.11.0.
+- Web: página Diagnósticos, seção no lead (escolher evidências, gerar, baixar, criar link com cópia única, revogar) e /r/<token> público sem sessão.
+- Testes: 398 no total (domínio 85, banco 45, contratos 7, provedores 95, API 94, web 43, worker 29).
+
 ## Não lançado — E09 supressão, mensagens e follow-ups
 - ADR-009: supressão por HMAC-SHA256 do contato normalizado (e-mail; telefone E.164 cobre ligação e WhatsApp) com chave SUPPRESSION_HMAC_KEY (API e worker não sobem sem ela). O contato em claro não é guardado; sem remoção no piloto.
 - Opt-out bloqueia contato (aceite): rascunho, confirmação de envio e follow-up recusados (409); radares novos excluem o lead; radares antigos e o lead mostram "contato bloqueado"; follow-ups pendentes cancelados. Vale para leads de qualquer fonte, inclusive criados depois.
