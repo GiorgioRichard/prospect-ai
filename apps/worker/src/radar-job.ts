@@ -6,6 +6,7 @@ import {
   bestService,
   compareRadarEntries,
   isScheduledRadarWindow,
+  leadContactHashes,
   radarWeekStart,
   scoreLeadService,
   type LeadServiceScore,
@@ -37,7 +38,7 @@ const toJson = (score: LeadServiceScore) => ({
  * região do perfil, score de cada serviço com evidências válidas, ordenados pelo desempate do
  * SCORING.md, até RADAR_MAX_ITEMS. Tudo no contexto de quem criou o job (RLS).
  */
-export async function runRadarJob(job: ClaimedJob, deps: SearchJobDeps): Promise<SearchJobOutcome> {
+export async function runRadarJob(job: ClaimedJob, deps: SearchJobDeps & { readonly suppressionKey: string }): Promise<SearchJobOutcome> {
   const { prisma, worker, lockSeconds } = deps;
   const fail = async (message: string) => {
     await completeJob(prisma, job.id, worker, "FAILED", null, [{ scope: "job", message }]);
@@ -70,6 +71,12 @@ export async function runRadarJob(job: ClaimedJob, deps: SearchJobDeps): Promise
   const services = profile.services as ServiceCode[];
   const scoringProfile = { niches: profile.niches as NicheCode[], municipalityIds: profile.regions.map((r) => r.municipalityId) };
   const calculatedAt = new Date();
+  // Contatos com opt-out não entram em radares novos (RF10; ADR-009).
+  const suppressed = await ctx(async (tx) => {
+    const rows = await tx.suppression.findMany({ where: { organizationId: job.organizationId }, select: { channel: true, contactHash: true } });
+    return new Set(rows.map((row) => `${row.channel}:${row.contactHash}`));
+  });
+  let excludedSuppressed = 0;
   const entries: { leadId: string; best: LeadServiceScore; all: LeadServiceScore[] }[] = [];
 
   const total = await ctx((tx) =>
@@ -119,6 +126,10 @@ export async function runRadarJob(job: ClaimedJob, deps: SearchJobDeps): Promise
       byLead.set(e.leadId, [...(byLead.get(e.leadId) ?? []), { ...e, signalCode: e.signalCode as SignalCode }]);
     }
     for (const lead of batch.leads) {
+      if (leadContactHashes(deps.suppressionKey, lead).some((h) => suppressed.has(`${h.channel}:${h.hash}`))) {
+        excludedSuppressed++;
+        continue;
+      }
       const scoringLead = { ...lead, niche: lead.niche as NicheCode | null };
       const all = services.map((service) => scoreLeadService(service, scoringLead, scoringProfile, byLead.get(lead.id) ?? []));
       const best = bestService(all);
@@ -169,6 +180,7 @@ export async function runRadarJob(job: ClaimedJob, deps: SearchJobDeps): Promise
             niches: scoringProfile.niches,
             municipalityIds: scoringProfile.municipalityIds,
             calculatedAt: calculatedAt.toISOString(),
+            excludedSuppressed,
             methodologyVersion: RADAR_METHODOLOGY_VERSION,
           },
         },

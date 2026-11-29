@@ -18,6 +18,7 @@ const worker = startWorker({
   pollMs: config.WORKER_POLL_MS,
   lockSeconds: config.WORKER_LOCK_SECONDS,
   retryBaseSeconds: config.WORKER_RETRY_BASE_SECONDS,
+  suppressionKey: config.SUPPRESSION_HMAC_KEY,
   auditFetcher: (url) => safeFetch(url, { userAgent: config.AUDIT_USER_AGENT }),
   auditDelayMs: config.AUDIT_DELAY_MS,
   expiryIntervalMs: config.EVIDENCE_EXPIRY_INTERVAL_MS,

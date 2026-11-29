@@ -9,6 +9,8 @@ const configSchema = z.object({
   /** Ex.: https://<ref>.supabase.co/auth/v1/.well-known/jwks.json */
   SUPABASE_JWKS_URL: z.url(),
   JWT_AUDIENCE: z.string().min(1).default("authenticated"),
+  /** Chave do HMAC de supressão (ADR-009); nunca em logs ou respostas. */
+  SUPPRESSION_HMAC_KEY: z.string().min(32),
 });
 
 export interface ApiConfig {
@@ -17,6 +19,7 @@ export interface ApiConfig {
   readonly jwtIssuer: string;
   readonly jwksUrl: string;
   readonly jwtAudience: string;
+  readonly suppressionKey: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv): ApiConfig {
@@ -32,5 +35,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): ApiConfig {
     jwtIssuer: c.SUPABASE_JWT_ISSUER,
     jwksUrl: c.SUPABASE_JWKS_URL,
     jwtAudience: c.JWT_AUDIENCE,
+    suppressionKey: c.SUPPRESSION_HMAC_KEY,
   };
 }

@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { createPrismaClient, type PrismaClient } from "@prospect-ai/db";
 import { loadTestDatabaseEnv, resetTestDatabase } from "@prospect-ai/db/testing";
-import { computeServiceScore, type ScoreFactors } from "@prospect-ai/domain";
+import { computeServiceScore, suppressionHash, type ScoreFactors } from "@prospect-ai/domain";
 import type { BusinessProvider } from "@prospect-ai/providers";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -27,6 +27,7 @@ const deps = () => ({
   lockSeconds: 60,
   retryBaseSeconds: 60,
   workerId: "w-radar",
+  suppressionKey: "test-suppression-key-0123456789abcdef",
   auditFetcher: () => Promise.reject(new Error("sem rede")),
 });
 
@@ -153,5 +154,21 @@ describe("job RADAR", () => {
     expect(await processNextJob(deps())).toBe("SUCCEEDED");
     const run = (await owner.query(`SELECT trigger, "weekStart"::text AS week, "itemCount" FROM "RadarRun"`)).rows[0];
     expect(run).toEqual({ trigger: "SCHEDULED", week: WEEK, itemCount: 1 });
+  });
+  it("contato com opt-out não entra em radar novo (RF10)", async () => {
+    await lead("Liberado", { website: "a.com.br", phone: "+5511900000001" });
+    const bloqueado = await lead("Bloqueado", { website: "b.com.br", phone: "+5511900000002" });
+    const hash = suppressionHash("test-suppression-key-0123456789abcdef", "PHONE", "+5511900000002");
+    await owner.query(
+      `INSERT INTO "Suppression" ("organizationId", channel, "contactHash", reason, "createdBy") VALUES ($1, 'PHONE', $2, 'OPT_OUT_REQUEST', $3)`,
+      [orgId, hash, userId],
+    );
+    const { runId } = await enqueueRadar();
+    expect(await processNextJob(deps())).toBe("SUCCEEDED");
+    const items = (await owner.query(`SELECT "leadId" FROM "RadarItem" WHERE "runId" = $1`, [runId])).rows.map((r) => r.leadId);
+    expect(items).toHaveLength(1);
+    expect(items).not.toContain(bloqueado);
+    const snapshot = (await owner.query(`SELECT "profileSnapshot" FROM "RadarRun" WHERE id = $1`, [runId])).rows[0].profileSnapshot;
+    expect(snapshot.excludedSuppressed).toBe(1);
   });
 });

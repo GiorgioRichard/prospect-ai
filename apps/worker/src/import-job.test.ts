@@ -20,7 +20,7 @@ let userId: string;
 const noProvider: BusinessProvider = {
   search: () => Promise.reject(new Error("não deve consultar provedor")),
 };
-const deps = () => ({ prisma, provider: noProvider, pollMs: 50, lockSeconds: 60, retryBaseSeconds: 60, workerId: "w-import", auditFetcher: noFetch });
+const deps = () => ({ prisma, provider: noProvider, pollMs: 50, lockSeconds: 60, retryBaseSeconds: 60, workerId: "w-import", suppressionKey: "test-suppression-key-0123456789abcdef", auditFetcher: noFetch });
 
 function row(line: number, fields: Partial<ImportInputRow> & { name: string }): ImportInputRow {
   return {

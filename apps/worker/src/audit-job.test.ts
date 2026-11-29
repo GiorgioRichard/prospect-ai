@@ -45,6 +45,7 @@ const deps = (f: Fetcher = fetcher) => ({
   lockSeconds: 60,
   retryBaseSeconds: 60,
   workerId: "w-audit",
+  suppressionKey: "test-suppression-key-0123456789abcdef",
   auditFetcher: f,
   auditDelayMs: 0,
 });

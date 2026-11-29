@@ -37,6 +37,16 @@ export const leadEventSchema = z.discriminatedUnion("type", [
   z.object({ ...eventBase, type: z.literal("NOTE"), payload: z.object({ text: z.string() }) }),
   z.object({
     ...eventBase,
+    type: z.literal("MESSAGE_SENT"),
+    payload: z.object({ messageId: z.uuid(), channel: z.enum(["EMAIL", "WHATSAPP"]), sentAt: z.iso.datetime() }),
+  }),
+  z.object({
+    ...eventBase,
+    type: z.literal("OPT_OUT"),
+    payload: z.object({ channels: z.array(z.enum(["EMAIL", "PHONE"])), reason: z.string() }),
+  }),
+  z.object({
+    ...eventBase,
     type: z.literal("LEAD_MERGED"),
     payload: z.object({ mergedLeadId: z.uuid(), mergedName: z.string(), reason: z.string() }),
   }),

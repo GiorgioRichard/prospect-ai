@@ -11,11 +11,19 @@ import {
   type Pipeline,
 } from "@prospect-ai/contracts";
 import { withUserContext, type PrismaClient, type TenantTx } from "@prospect-ai/db";
-import { PIPELINE_STAGES, canWrite, checkStageChange, type NicheCode, type PipelineStage } from "@prospect-ai/domain";
+import {
+  PIPELINE_STAGES,
+  canWrite,
+  checkStageChange,
+  stageCancelsFollowUps,
+  type NicheCode,
+  type PipelineStage,
+} from "@prospect-ai/domain";
 import { getUserId } from "./auth.js";
 import { HttpError } from "./http-error.js";
 import { LEAD_SELECT, toLead } from "./leads.js";
 import { decodeCursor, toPage } from "./pagination.js";
+import { cancelFollowUps } from "./suppression.js";
 import { requireActorRole } from "./tenant.js";
 import { parseInput } from "./validation.js";
 
@@ -73,6 +81,7 @@ export function createPipelineRouter(prisma: PrismaClient): Router {
       });
       if (updated.count === 0) throw new HttpError("CONFLICT", "Este lead foi alterado por outra pessoa; recarregue para ver a etapa atual");
 
+      if (stageCancelsFollowUps(body.stage)) await cancelFollowUps(tx, workspaceId, [leadId], `STAGE_${body.stage}`);
       await tx.leadEvent.create({
         data: {
           organizationId: workspaceId,

@@ -1,5 +1,15 @@
 # Changelog
 
+## Não lançado — E09 supressão, mensagens e follow-ups
+- ADR-009: supressão por HMAC-SHA256 do contato normalizado (e-mail; telefone E.164 cobre ligação e WhatsApp) com chave SUPPRESSION_HMAC_KEY (API e worker não sobem sem ela). O contato em claro não é guardado; sem remoção no piloto.
+- Opt-out bloqueia contato (aceite): rascunho, confirmação de envio e follow-up recusados (409); radares novos excluem o lead; radares antigos e o lead mostram "contato bloqueado"; follow-ups pendentes cancelados. Vale para leads de qualquer fonte, inclusive criados depois.
+- Templates versionados (OWNER/ADMIN; e-mail e WhatsApp): campos {{empresa}}, {{cidade}}, {{nicho}}, {{site}} e {{pontos_de_atencao}} (só evidências aprovadas e vigentes); trechos [[ ]] somem se faltar dado; campo obrigatório ausente impede o rascunho (RF09).
+- Envio sempre manual: rascunho com copiar texto e "abrir no e-mail/WhatsApp" (mailto:/wa.me); confirmação idempotente (Idempotency-Key) registra MESSAGE_SENT, move Novo para Contatado e agenda follow-up sugerido em 3 dias. Texto preparado imutável (trigger).
+- Follow-ups: lista de pendentes/atrasados, concluir/cancelar; cancelamento automático quando o lead responde, fecha ou é suprimido.
+- API: suppression, suppressions, opt-out, contact-status, message-templates, messages (rascunho, lista, confirmar, descartar), follow-ups. OpenAPI 0.10.0.
+- Web: Mensagens (follow-ups, rascunhos, enviadas), Templates, cartão Contato no lead (preparar, agendar, opt-out), Configurações · Supressão, aviso no radar.
+- Testes: 382 no total (domínio 80, banco 42, contratos 7, provedores 95, API 89, web 43, worker 26).
+
 ## Não lançado — E08 pipeline comercial
 - Etapas Novo, Contatado, Respondeu, Interessado, Prévia enviada, Em negociação, Cliente e Perdido (CHECK no banco). Movimento livre (pular, voltar, reabrir); Perdido exige motivo (sem resposta, sem interesse, sem orçamento, outro fornecedor, momento inadequado, outro com nota).
 - Mudança de etapa atômica com concorrência otimista: PATCH /leads/:id/stage com expectedVersion; versão desatualizada recebe 409 e duas mudanças simultâneas não se sobrescrevem (testado). Cada mudança registra autor, data, de/para, motivo e nota (RF08).

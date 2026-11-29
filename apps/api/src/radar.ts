@@ -30,6 +30,7 @@ import {
 import { getUserId } from "./auth.js";
 import { HttpError } from "./http-error.js";
 import { readIdempotencyKey } from "./jobs.js";
+import { isSuppressed, suppressionSet } from "./suppression.js";
 import { decodeCursor, toPage } from "./pagination.js";
 import { requireActorRole } from "./tenant.js";
 import { parseInput } from "./validation.js";
@@ -95,7 +96,7 @@ async function requireWriter(tx: TenantTx, workspaceId: string, userId: string) 
 
 const hashOf = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
-export function createRadarRouter(prisma: PrismaClient): Router {
+export function createRadarRouter(prisma: PrismaClient, suppressionKey: string): Router {
   const router = Router({ mergeParams: true });
 
   /**
@@ -197,7 +198,8 @@ export function createRadarRouter(prisma: PrismaClient): Router {
       await requireActorRole(tx, workspaceId, userId);
       const run = await tx.radarRun.findFirst({ where: { id: runId, organizationId: workspaceId }, select: { id: true } });
       if (!run) return null;
-      return tx.radarItem.findMany({
+      const suppressed = await suppressionSet(tx, workspaceId);
+      const items = await tx.radarItem.findMany({
         where: {
           organizationId: workspaceId,
           runId,
@@ -211,11 +213,21 @@ export function createRadarRouter(prisma: PrismaClient): Router {
         ...(after ? { cursor: { id: after }, skip: 1 } : {}),
         include: {
           lead: {
-            select: { id: true, name: true, niche: true, website: true, stage: true, municipality: { select: { id: true, name: true, uf: true } } },
+            select: {
+              id: true,
+              name: true,
+              niche: true,
+              website: true,
+              stage: true,
+              email: true,
+              phone: true,
+              municipality: { select: { id: true, name: true, uf: true } },
+            },
           },
           feedback: { select: { userId: true, relevant: true, note: true } },
         },
       });
+      return items.map((item) => ({ ...item, blocked: isSuppressed(suppressed, suppressionKey, item.lead) }));
     });
     if (!rows) throw new HttpError("NOT_FOUND", "Radar não encontrado");
 
@@ -246,6 +258,7 @@ export function createRadarRouter(prisma: PrismaClient): Router {
         },
         services: services.success ? services.data : [],
         intent: intentFromStage(row.lead.stage as PipelineStage),
+        contactBlocked: row.blocked,
         feedback: {
           relevant: row.feedback.filter((f) => f.relevant).length,
           notRelevant: row.feedback.filter((f) => !f.relevant).length,

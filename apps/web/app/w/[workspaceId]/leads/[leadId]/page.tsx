@@ -2,12 +2,14 @@ import { randomUUID } from "node:crypto";
 import {
   leadDetailSchema,
   leadEventSchema,
+  leadContactStatusSchema,
   leadEvidenceHistorySchema,
   leadScoresSchema,
   pageSchema,
+  templateListSchema,
   type EvidenceWithReviews,
 } from "@prospect-ai/contracts";
-import { NICHES, SERVICE_LABELS, SIGNAL_CODES, SIGNAL_LABELS, STAGE_LABELS, canReviewStatus, canWrite } from "@prospect-ai/domain";
+import { MESSAGE_CHANNEL_LABELS, NICHES, SERVICE_LABELS, SIGNAL_CODES, SIGNAL_LABELS, STAGE_LABELS, canReviewStatus, canWrite } from "@prospect-ai/domain";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -18,6 +20,7 @@ import { ACTION_LABELS, CONFIDENCE_LABELS, CONFIDENCE_STYLES, FACTOR_LABELS, FAC
 import { describeLeadEvent } from "@/lib/pipeline";
 import { loadWorkspace } from "@/lib/workspace";
 import { ReviewForm } from "../../evidences/review-form";
+import { OptOutForm, PrepareMessageForm, ScheduleFollowUpForm } from "../../messages/message-forms";
 import { MoveStageForm, NoteForm } from "../../pipeline/stage-forms";
 import { AuditLeadButton } from "../audit-buttons";
 
@@ -31,11 +34,13 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
   const { workspaceId, leadId } = await params;
   if (!z.uuid().safeParse(leadId).success) notFound();
   const { workspace, api, userId } = await loadWorkspace(workspaceId);
-  const [result, historyResult, scoresResult, eventsResult] = await Promise.all([
+  const [result, historyResult, scoresResult, eventsResult, contactResult, templatesResult] = await Promise.all([
     api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}`, leadDetailSchema),
     api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}/evidences`, leadEvidenceHistorySchema),
     api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}/scores`, leadScoresSchema),
     api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}/events?limit=50`, pageSchema(leadEventSchema)),
+    api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}/contact-status`, leadContactStatusSchema),
+    api.get(`/v1/workspaces/${workspace.id}/message-templates`, templateListSchema),
   ]);
   if (!result.ok) {
     if (result.status === 404) notFound();
@@ -78,6 +83,47 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
               .join(", ") || "—"}
           </dd>
         </dl>
+      </Card>
+
+      <Card>
+        <h2 className="text-lg font-medium">Contato</h2>
+        {contactResult.ok && contactResult.data.suppressed ? (
+          <p role="status" className="mt-2 rounded-md border border-danger p-3 text-sm text-danger">
+            Contato bloqueado: este lead pediu para não ser contatado (opt-out). Não é possível preparar mensagens nem agendar
+            follow-ups.
+          </p>
+        ) : writer ? (
+          <div className="mt-3 grid gap-6 md:grid-cols-2">
+            {templatesResult.ok && templatesResult.data.items.length > 0 ? (
+              <PrepareMessageForm
+                workspaceId={workspace.id}
+                leadId={lead.id}
+                templates={templatesResult.data.items.map((t) => ({
+                  value: `${t.id}:${t.version}`,
+                  label: `${t.name} (${MESSAGE_CHANNEL_LABELS[t.channel]}, v${t.version})`,
+                }))}
+              />
+            ) : (
+              <p className="text-sm text-muted">
+                Nenhum template ainda.{" "}
+                <Link href={`/w/${workspace.id}/messages/templates`} className="text-primary underline">
+                  Criar template
+                </Link>
+              </p>
+            )}
+            <ScheduleFollowUpForm workspaceId={workspace.id} leadId={lead.id} />
+          </div>
+        ) : (
+          <p className="mt-2 text-sm text-muted">Leitores não preparam mensagens.</p>
+        )}
+        {writer && contactResult.ok && !contactResult.data.suppressed && (lead.email || lead.phone) ? (
+          <details className="mt-4">
+            <summary className="cursor-pointer text-sm text-danger">Registrar opt-out (pediu para não ser contatado)</summary>
+            <div className="mt-3 max-w-sm">
+              <OptOutForm workspaceId={workspace.id} leadId={lead.id} />
+            </div>
+          </details>
+        ) : null}
       </Card>
 
       <Card>

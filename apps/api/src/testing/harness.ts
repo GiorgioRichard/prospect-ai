@@ -11,6 +11,8 @@ import { createJwtVerifier } from "../auth.js";
 
 export const TEST_ISSUER = "https://test-project.supabase.example/auth/v1";
 export const TEST_AUDIENCE = "authenticated";
+/** Chave só de teste (não é segredo). */
+export const TEST_SUPPRESSION_KEY = "test-suppression-key-0123456789abcdef";
 const KID = "test-key";
 
 export interface TokenOptions {
@@ -43,7 +45,7 @@ export async function createTestHarness(): Promise<TestHarness> {
   });
 
   const prisma = createPrismaClient(env.appUrl);
-  const app = createApp({ verifyToken, prisma });
+  const app = createApp({ verifyToken, prisma, suppressionKey: TEST_SUPPRESSION_KEY });
 
   return {
     app,

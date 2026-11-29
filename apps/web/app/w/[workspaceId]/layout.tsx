@@ -7,7 +7,7 @@ import { ROLE_LABELS } from "@/lib/member-permissions";
 import { loadWorkspace } from "@/lib/workspace";
 
 /** Navegação de docs/DESIGN-SYSTEM.md; itens de épicos futuros aparecem desabilitados. */
-const UPCOMING = ["Mensagens", "Diagnósticos"];
+const UPCOMING = ["Diagnósticos"];
 
 export default async function WorkspaceLayout({
   children,
@@ -75,6 +75,11 @@ export default async function WorkspaceLayout({
               </Link>
             </li>
             <li>
+              <Link href={`${base}/messages`} className="block rounded-md px-3 py-2 hover:bg-bg">
+                Mensagens
+              </Link>
+            </li>
+            <li>
               <Link href={`${base}/evidences`} className="block rounded-md px-3 py-2 hover:bg-bg">
                 Revisão de evidências
               </Link>
@@ -94,6 +99,11 @@ export default async function WorkspaceLayout({
             <li>
               <Link href={`${base}/settings/members`} className="block rounded-md px-3 py-2 hover:bg-bg">
                 Configurações · Membros
+              </Link>
+            </li>
+            <li>
+              <Link href={`${base}/settings/suppression`} className="block rounded-md px-3 py-2 hover:bg-bg">
+                Configurações · Supressão
               </Link>
             </li>
           </ul>
