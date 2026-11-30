@@ -8,6 +8,7 @@ import express, {
 import type { ApiError, HealthResponse } from "@prospect-ai/contracts";
 import type { PrismaClient } from "@prospect-ai/db";
 import { requireAuth, type TokenVerifier } from "./auth.js";
+import { DEFAULT_RATE_LIMITS, byPath, byUser, createRateLimiter, type RateLimits } from "./rate-limit.js";
 import { HttpError } from "./http-error.js";
 import { createAppearanceRouter } from "./appearance.js";
 import { createAuditsRouter } from "./audits.js";
@@ -32,13 +33,17 @@ export interface AppDependencies {
   readonly prisma: PrismaClient;
   /** Chave do HMAC de supressão (ADR-009). */
   readonly suppressionKey: string;
+  /** Limites de requisição (padrão em rate-limit.ts; os testes reduzem). */
+  readonly rateLimits?: RateLimits;
 }
 
 export function createApp(deps: AppDependencies): Express {
   const app = express();
   app.disable("x-powered-by");
+  const limits = deps.rateLimits ?? DEFAULT_RATE_LIMITS;
 
   app.use(assignRequestId);
+  app.use(securityHeaders);
   app.use(express.json({ limit: "100kb" }));
 
   app.get("/health", (_req, res) => {
@@ -47,9 +52,14 @@ export function createApp(deps: AppDependencies): Express {
   });
 
   // Rotas públicas separadas (API.md): sem autenticação, sem contexto de workspace.
-  app.use("/public", createPublicReportsRouter(deps.prisma));
+  app.use("/public", createRateLimiter(limits.public, byPath), createPublicReportsRouter(deps.prisma));
 
-  const auth = requireAuth(deps.verifyToken);
+  // Autenticação e, em seguida, limites por usuário (contadores compartilhados por todas as rotas).
+  const auth = [
+    requireAuth(deps.verifyToken),
+    createRateLimiter(limits.read, byUser("read")),
+    createRateLimiter(limits.write, byUser("write")),
+  ];
   app.use("/v1/municipalities", auth, createMunicipalitiesRouter(deps.prisma));
   app.use("/v1/workspaces/:workspaceId/profiles", auth, createProfilesRouter(deps.prisma));
   app.use(
@@ -79,6 +89,22 @@ export function createApp(deps: AppDependencies): Express {
 
   return app;
 }
+
+/**
+ * Cabeçalhos de segurança da API (JSON): nada é renderizado como página nem embutido, e respostas
+ * autenticadas não ficam em cache. A rota pública do PDF define o próprio cache e referrer.
+ */
+const securityHeaders: RequestHandler = (req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Cross-Origin-Resource-Policy", "same-site");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  if (req.path.startsWith("/v1/")) {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+  }
+  next();
+};
 
 /** Sempre gera um ID novo: não confiamos em cabeçalhos de request ID vindos do cliente. */
 const assignRequestId: RequestHandler = (_req, res, next) => {

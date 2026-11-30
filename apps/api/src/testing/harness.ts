@@ -7,6 +7,7 @@ import { loadTestDatabaseEnv, resetTestDatabase } from "@prospect-ai/db/testing"
 import type { Express } from "express";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type CryptoKey } from "jose";
 import { createApp } from "../app.js";
+import type { RateLimits } from "../rate-limit.js";
 import { createJwtVerifier } from "../auth.js";
 
 export const TEST_ISSUER = "https://test-project.supabase.example/auth/v1";
@@ -31,7 +32,14 @@ export interface TestHarness {
   close(): Promise<void>;
 }
 
-export async function createTestHarness(): Promise<TestHarness> {
+/** Limites folgados nos testes de integração; o teste de rate limit passa os próprios. */
+const TEST_RATE_LIMITS: RateLimits = {
+  public: { max: 10_000, windowMs: 60_000 },
+  read: { max: 100_000, windowMs: 60_000 },
+  write: { max: 100_000, windowMs: 60_000 },
+};
+
+export async function createTestHarness(options: { rateLimits?: RateLimits } = {}): Promise<TestHarness> {
   const env = loadTestDatabaseEnv();
   await resetTestDatabase(env.ownerUrl);
 
@@ -45,7 +53,12 @@ export async function createTestHarness(): Promise<TestHarness> {
   });
 
   const prisma = createPrismaClient(env.appUrl);
-  const app = createApp({ verifyToken, prisma, suppressionKey: TEST_SUPPRESSION_KEY });
+  const app = createApp({
+    verifyToken,
+    prisma,
+    suppressionKey: TEST_SUPPRESSION_KEY,
+    rateLimits: options.rateLimits ?? TEST_RATE_LIMITS,
+  });
 
   return {
     app,

@@ -58,3 +58,18 @@ test("teclado: pular para o conteúdo e foco visível", async ({ page, workspace
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#conteudo$/);
 });
+
+test("cabeçalhos de segurança da web (build de produção)", async ({ page, workspace }) => {
+  const res = await page.goto(workspace.base);
+  const h = res?.headers() ?? {};
+  const csp = h["content-security-policy"] ?? "";
+  expect(csp).toContain("frame-ancestors 'none'");
+  expect(csp).toContain("object-src 'none'");
+  expect(csp).toMatch(/script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
+  expect(csp).not.toContain("unsafe-inline");
+  expect(h["x-content-type-options"]).toBe("nosniff");
+  expect(h["x-frame-options"]).toBe("DENY");
+  expect(h["cross-origin-opener-policy"]).toBe("same-origin");
+  expect(h["strict-transport-security"]).toContain("max-age=63072000");
+  expect(h["x-powered-by"]).toBeUndefined();
+});

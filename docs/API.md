@@ -1,5 +1,5 @@
 # Contratos REST v1
-Prefixo `/v1/workspaces/{workspaceId}`; JWT Supabase, membership verificada no servidor. JSON, datas ISO 8601 UTC, IDs UUID, cursor opaco, limite padrão 25 máximo 100. Erro `{code,message,requestId,details?}`. 401 sem autenticação, 403 sem papel, 404 para objeto fora do tenant, 409 conflito, 422 entrada inválida, 429 quota, 503 provedor indisponível.
+Prefixo `/v1/workspaces/{workspaceId}`; JWT Supabase, membership verificada no servidor. JSON, datas ISO 8601 UTC, IDs UUID, cursor opaco, limite padrão 25 máximo 100. Erro `{code,message,requestId,details?}`. 401 sem autenticação, 403 sem papel, 404 para objeto fora do tenant, 409 conflito, 422 entrada inválida, 429 quota ou limite de requisições (`QUOTA_EXCEEDED`, com `Retry-After` e `RateLimit-*`: por usuário 600 leituras e 120 escritas por minuto; `/public` 20 por minuto por link), 503 provedor indisponível.
 | Método e rota | Entrada | Saída |
 |---|---|---|
 | POST /search-jobs | provider, city, categories, limit | 202 jobId |
