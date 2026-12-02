@@ -17,6 +17,7 @@ import {
   normalizeWebsite,
   type NicheCode,
   type PipelineStage,
+  type ServiceCode,
 } from "@prospect-ai/domain";
 import { getUserId } from "./auth.js";
 import { EVIDENCE_SELECT, toEvidence } from "./evidences.js";
@@ -24,6 +25,7 @@ import { HttpError } from "./http-error.js";
 import { decodeCursor, toPage } from "./pagination.js";
 import { requireActorRole } from "./tenant.js";
 import { parseInput } from "./validation.js";
+import { WORK_TYPE_SELECT, pendingSuggestions, toWorkTypes, type WorkTypeRow } from "./work-types.js";
 
 const workspaceParamsSchema = z.object({ workspaceId: z.uuid() });
 const leadParamsSchema = z.object({ workspaceId: z.uuid(), leadId: z.uuid() });
@@ -51,6 +53,7 @@ export const LEAD_SELECT = {
     select: { provider: true, externalId: true, license: true, observedAt: true },
     orderBy: { observedAt: "asc" },
   },
+  workTypes: { select: WORK_TYPE_SELECT },
 } as const;
 
 interface LeadRow {
@@ -73,11 +76,15 @@ interface LeadRow {
   updatedAt: Date;
   municipality: { id: number; name: string; uf: string } | null;
   sources: { provider: string; externalId: string; license: string | null; observedAt: Date }[];
+  workTypes: WorkTypeRow[];
 }
 
-export function toLead(row: LeadRow): Lead {
+/** `suggested`: sugestão de tipo de trabalho (só calculada em listagens, detalhe e criação). */
+export function toLead(row: LeadRow, suggested: readonly ServiceCode[] = []): Lead {
   return {
     ...row,
+    workTypes: toWorkTypes(row.workTypes),
+    suggestedWorkTypes: row.workTypes.length > 0 ? [] : [...suggested],
     stage: row.stage as PipelineStage,
     niche: row.niche as NicheCode | null,
     municipality: row.municipality ? { ...row.municipality, uf: row.municipality.uf.trim() } : null,
@@ -86,6 +93,13 @@ export function toLead(row: LeadRow): Lead {
     updatedAt: row.updatedAt.toISOString(),
   };
 }
+
+const suggestionTarget = (row: LeadRow) => ({
+  id: row.id,
+  niche: row.niche,
+  municipalityId: row.municipality?.id ?? null,
+  workTypeCount: row.workTypes.length,
+});
 
 export function createLeadsRouter(prisma: PrismaClient): Router {
   const router = Router({ mergeParams: true });
@@ -97,14 +111,15 @@ export function createLeadsRouter(prisma: PrismaClient): Router {
     const after = decodeCursor(query.cursor);
     const term = query.q ? normalizeCompanyName(query.q) : undefined;
 
-    const rows = await withUserContext(prisma, userId, async (tx) => {
+    const { rows, suggested } = await withUserContext(prisma, userId, async (tx) => {
       await requireActorRole(tx, workspaceId, userId);
-      return tx.lead.findMany({
+      const found = await tx.lead.findMany({
         where: {
           organizationId: workspaceId,
           ...(query.stage ? { stage: query.stage } : {}),
           ...(query.municipalityId ? { municipalityId: query.municipalityId } : {}),
           ...(query.niche ? { niche: query.niche } : {}),
+          ...(query.workType ? { workTypes: { some: { workType: query.workType } } } : {}),
           ...(term ? { nameNormalized: { contains: term } } : {}),
         },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -112,10 +127,11 @@ export function createLeadsRouter(prisma: PrismaClient): Router {
         ...(after ? { cursor: { id: after }, skip: 1 } : {}),
         select: LEAD_SELECT,
       });
+      return { rows: found, suggested: await pendingSuggestions(tx, workspaceId, found.slice(0, query.limit).map(suggestionTarget)) };
     });
 
     const page = toPage(rows, query.limit, (row) => row.id);
-    const body: Page<Lead> = { items: page.items.map(toLead), nextCursor: page.nextCursor };
+    const body: Page<Lead> = { items: page.items.map((row) => toLead(row, suggested.get(row.id))), nextCursor: page.nextCursor };
     res.json(body);
   });
 
@@ -134,7 +150,8 @@ export function createLeadsRouter(prisma: PrismaClient): Router {
         take: 500,
         select: EVIDENCE_SELECT,
       });
-      return { lead, evidences };
+      const suggested = await pendingSuggestions(tx, workspaceId, [suggestionTarget(lead)]);
+      return { lead, evidences, suggested: suggested.get(lead.id) };
     });
     if (!data) throw new HttpError("NOT_FOUND", "Lead não encontrado");
 
@@ -142,7 +159,7 @@ export function createLeadsRouter(prisma: PrismaClient): Router {
     const latest = new Map<string, (typeof data.evidences)[number]>();
     for (const evidence of data.evidences) if (!latest.has(evidence.signalCode)) latest.set(evidence.signalCode, evidence);
     const body: LeadDetail = {
-      ...toLead(data.lead),
+      ...toLead(data.lead, data.suggested),
       lastAuditAt: data.evidences[0]?.observedAt.toISOString() ?? null,
       evidences: [...latest.values()].map((e) => toEvidence(e, now)),
     };
@@ -171,7 +188,7 @@ export function createLeadsRouter(prisma: PrismaClient): Router {
       if (input.municipalityId && (await tx.municipality.count({ where: { id: input.municipalityId } })) === 0) {
         throw new HttpError("INVALID_INPUT", "Cidade inválida", [{ path: "municipalityId" }]);
       }
-      return tx.lead.create({
+      const created = await tx.lead.create({
         data: {
           organizationId: workspaceId,
           name: input.name,
@@ -186,8 +203,10 @@ export function createLeadsRouter(prisma: PrismaClient): Router {
         },
         select: LEAD_SELECT,
       });
+      const suggested = await pendingSuggestions(tx, workspaceId, [suggestionTarget(created)]);
+      return toLead(created, suggested.get(created.id));
     });
-    res.status(201).json(toLead(row));
+    res.status(201).json(row);
   });
 
   return router;

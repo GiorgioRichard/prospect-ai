@@ -8,6 +8,7 @@ import {
   type SuppressionReason,
 } from "@prospect-ai/domain";
 import type { PillTone } from "@/components/ui";
+import { workTypeListText } from "./work-types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -37,6 +38,11 @@ export function describeLeadEvent(event: LeadEvent, currentUserId: string): { ti
       return { title: `${who} registrou opt-out (${SUPPRESSION_REASON_LABELS[event.payload.reason as SuppressionReason] ?? event.payload.reason})`, detail: null };
     case "LEAD_MERGED":
       return { title: `${who} juntou com o duplicado “${event.payload.mergedName}”`, detail: null };
+    case "WORK_TYPES_CHANGED":
+      return {
+        title: `${who} ${event.payload.acceptedSuggestion ? "aceitou a sugestão e mudou" : "mudou"} o tipo de trabalho`,
+        detail: `De: ${workTypeListText(event.payload.from)}. Para: ${workTypeListText(event.payload.to)}.`,
+      };
   }
 }
 

@@ -22,6 +22,8 @@ export const SERVICE_SIGNALS: Readonly<Record<ServiceCode, readonly SignalCode[]
   PAID_TRAFFIC: [],
   SYSTEMS: [],
   MOBILE_APP: [],
+  PRINT: [],
+  OTHER: [],
 };
 
 export type ConfidenceLevel = "HIGH" | "MEDIUM" | "LOW";

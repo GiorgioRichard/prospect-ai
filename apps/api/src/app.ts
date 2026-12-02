@@ -27,6 +27,7 @@ import { createProfilesRouter } from "./profiles.js";
 import { createSuppressionRouter } from "./suppression.js";
 import { createRadarRouter } from "./radar.js";
 import { createWorkspacesRouter } from "./workspaces.js";
+import { createWorkTypesRouter } from "./work-types.js";
 
 export interface AppDependencies {
   readonly verifyToken: TokenVerifier;
@@ -79,6 +80,7 @@ export function createApp(deps: AppDependencies): Express {
     createPilotRouter(deps.prisma),
     createAppearanceRouter(deps.prisma),
     createActivityRouter(deps.prisma),
+    createWorkTypesRouter(deps.prisma),
   );
   app.use("/v1/workspaces", auth, createWorkspacesRouter(deps.prisma));
 

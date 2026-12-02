@@ -6,17 +6,29 @@ import {
   leadDiagnosticSchema,
   leadEvidenceHistorySchema,
   leadScoresSchema,
+  leadWorkTypesSchema,
   pageSchema,
   templateListSchema,
   type EvidenceWithReviews,
 } from "@prospect-ai/contracts";
-import { MESSAGE_CHANNEL_LABELS, NICHES, SERVICE_LABELS, SIGNAL_CODES, SIGNAL_LABELS, STAGE_LABELS, canReviewStatus, canWrite } from "@prospect-ai/domain";
+import {
+  MESSAGE_CHANNEL_LABELS,
+  NICHES,
+  SERVICE_LABELS,
+  SIGNAL_CODES,
+  SIGNAL_LABELS,
+  STAGE_LABELS,
+  WORK_TYPE_ORIGIN_LABELS,
+  canReviewStatus,
+  canWrite,
+} from "@prospect-ai/domain";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { Icon } from "@/components/icons/icon";
 import { Card, IconChip, StatusPill } from "@/components/ui";
+import { WorkTypeChip, WorkTypeList } from "@/components/work-type";
 import { READING_LABELS, STATUS_LABELS, STATUS_STYLES, describeEvidence, describeReview, readingOf } from "@/lib/evidence";
 import { ACTION_LABELS, CONFIDENCE_LABELS, CONFIDENCE_STYLES, FACTOR_LABELS, FACTOR_ORDER, formatFactor, scoreLabel } from "@/lib/radar";
 import { STAGE_TONES, describeLeadEvent } from "@/lib/pipeline";
@@ -27,6 +39,7 @@ import { GenerateDiagnosticForm, RevokeShareButton, ShareForm } from "../../diag
 import { AutoRefresh } from "../../jobs/[jobId]/job-live";
 import { MoveStageForm, NoteForm } from "../../pipeline/stage-forms";
 import { AuditLeadButton } from "../audit-buttons";
+import { AcceptSuggestionForm, SuggestionPreview, WorkTypeForm } from "./work-type-form";
 
 export const metadata: Metadata = { title: "Lead" };
 
@@ -38,7 +51,7 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
   const { workspaceId, leadId } = await params;
   if (!z.uuid().safeParse(leadId).success) notFound();
   const { workspace, api, userId } = await loadWorkspace(workspaceId);
-  const [result, historyResult, scoresResult, eventsResult, contactResult, templatesResult, diagnosticResult] = await Promise.all([
+  const [result, historyResult, scoresResult, eventsResult, contactResult, templatesResult, diagnosticResult, workTypesResult] = await Promise.all([
     api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}`, leadDetailSchema),
     api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}/evidences`, leadEvidenceHistorySchema),
     api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}/scores`, leadScoresSchema),
@@ -46,6 +59,7 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
     api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}/contact-status`, leadContactStatusSchema),
     api.get(`/v1/workspaces/${workspace.id}/message-templates`, templateListSchema),
     api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}/diagnostic`, leadDiagnosticSchema),
+    api.get(`/v1/workspaces/${workspace.id}/leads/${leadId}/work-types`, leadWorkTypesSchema),
   ]);
   if (!result.ok) {
     if (result.status === 404) notFound();
@@ -62,6 +76,9 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
   const verified = lead.evidences.filter((e) => e.status === "HUMAN_VERIFIED");
   const diagnostic = diagnosticResult.ok ? diagnosticResult.data : null;
   const blocked = contactResult.ok && contactResult.data.suppressed;
+  const workTypes = workTypesResult.ok ? workTypesResult.data : null;
+  const currentWorkTypes = workTypes ? workTypes.items.map((w) => w.workType) : [];
+  const pendingSuggestion = workTypes ? workTypes.suggestion.workTypes.filter((code) => !currentWorkTypes.includes(code)) : [];
 
   return (
     <div className="flex max-w-5xl flex-col gap-6">
@@ -121,6 +138,79 @@ export default async function LeadPage({ params }: { params: Promise<{ workspace
             </div>
           ))}
         </dl>
+      </Card>
+
+      <Card>
+        <section id="tipo-de-trabalho" aria-labelledby="tipo-de-trabalho-titulo" className="flex flex-col gap-4">
+          <div>
+            <h2 id="tipo-de-trabalho-titulo" className="text-base font-semibold tracking-tight">
+              Tipo de trabalho
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              O que você está oferecendo a esta empresa. O sistema sugere; você marca, troca ou remove.
+            </p>
+          </div>
+          {!workTypes ? (
+            <p role="alert" className="text-sm text-danger">
+              Não foi possível carregar o tipo de trabalho.
+            </p>
+          ) : (
+            <>
+              {workTypes.items.length > 0 ? (
+                <ul aria-label="Tipos de trabalho marcados" className="flex flex-col gap-2 text-sm">
+                  {workTypes.items.map((item) => (
+                    <li key={item.workType} className="flex flex-wrap items-center gap-2">
+                      <WorkTypeChip code={item.workType} />
+                      <span className="text-xs text-muted">
+                        {WORK_TYPE_ORIGIN_LABELS[item.origin]} · {item.setBy === userId ? "por você" : "por outro membro"} ·{" "}
+                        {dateTime.format(new Date(item.createdAt))}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <WorkTypeList workTypes={[]} emptyText="Nenhum tipo de trabalho marcado." />
+              )}
+              {pendingSuggestion.length > 0 ? (
+                <div className="flex flex-col gap-2 rounded-xl border border-dashed border-border-strong p-3">
+                  <p className="text-sm">
+                    <span className="font-medium">Sugestão do sistema</span>{" "}
+                    <span className="text-muted">
+                      {workTypes.suggestion.basis === "RADAR"
+                        ? "(melhor serviço no radar mais recente)"
+                        : "(serviços dos seus perfis comerciais para este nicho)"}
+                    </span>
+                  </p>
+                  <SuggestionPreview suggestion={pendingSuggestion} />
+                  {writer ? (
+                    <AcceptSuggestionForm
+                      key={`accept-${currentWorkTypes.join(",")}`}
+                      workspaceId={workspace.id}
+                      leadId={lead.id}
+                      current={currentWorkTypes}
+                      suggestion={pendingSuggestion}
+                    />
+                  ) : null}
+                </div>
+              ) : null}
+              {writer ? (
+                <details className="rounded-xl border border-border p-3" open={workTypes.items.length === 0 && pendingSuggestion.length === 0}>
+                  <summary className="cursor-pointer text-sm font-medium">
+                    {workTypes.items.length > 0 ? "Trocar ou remover" : "Escolher manualmente"}
+                  </summary>
+                  <div className="mt-3">
+                    <WorkTypeForm
+                      key={`form-${currentWorkTypes.join(",")}`}
+                      workspaceId={workspace.id}
+                      leadId={lead.id}
+                      current={currentWorkTypes}
+                    />
+                  </div>
+                </details>
+              ) : null}
+            </>
+          )}
+        </section>
       </Card>
 
       <Card>

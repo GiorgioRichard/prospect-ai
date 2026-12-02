@@ -153,6 +153,18 @@ export const SUPPORT_GUIDE: readonly GuidePhase[] = [
         ],
         link: { path: "/radar", label: "Abrir Radar" },
       },
+      {
+        id: "tipo-trabalho",
+        title: "Marque o tipo de trabalho",
+        icon: "workSite",
+        actions: [
+          "No detalhe do lead, a seção Tipo de trabalho mostra a sugestão do sistema (pelo Radar ou pelos seus perfis comerciais). Use \"Aceitar sugestão\" se fizer sentido.",
+          "Para trocar ou remover, abra \"Escolher manualmente\" ou \"Trocar ou remover\", marque os tipos (site, redes sociais, impresso, outro…) e use \"Salvar tipos de trabalho\".",
+          "Na tela Leads, filtre por \"Tipo de trabalho\"; os ícones também aparecem no Pipeline e no Radar.",
+        ],
+        tip: "Sugestão não vale como escolha: o filtro só considera os tipos que alguém marcou. O histórico do lead mostra quem mudou e quando.",
+        link: { path: "/leads", label: "Abrir Leads" },
+      },
     ],
   },
   {

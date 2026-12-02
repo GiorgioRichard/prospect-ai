@@ -1,11 +1,22 @@
 import { leadSchema, pageSchema } from "@prospect-ai/contracts";
 import { randomUUID } from "node:crypto";
-import { NICHES, NICHE_CODES, PIPELINE_STAGES, STAGE_LABELS, canImportData, canWrite, isPipelineStage } from "@prospect-ai/domain";
+import {
+  NICHES,
+  NICHE_CODES,
+  PIPELINE_STAGES,
+  SERVICE_CODES,
+  STAGE_LABELS,
+  canImportData,
+  canWrite,
+  isPipelineStage,
+} from "@prospect-ai/domain";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Icon } from "@/components/icons/icon";
 import { Card, EmptyState, PageHeader, StatusPill, buttonStyles, inputStyles } from "@/components/ui";
+import { WorkTypeList } from "@/components/work-type";
 import { STAGE_TONES } from "@/lib/pipeline";
+import { WORK_TYPE_OPTION_GROUPS } from "@/lib/work-types";
 import { loadWorkspace } from "@/lib/workspace";
 import { AuditPendingButton } from "./audit-buttons";
 
@@ -39,10 +50,13 @@ export default async function LeadsPage({
   const q = typeof sp["q"] === "string" ? sp["q"].trim() : "";
   const niche = typeof sp["niche"] === "string" && (NICHE_CODES as readonly string[]).includes(sp["niche"]) ? sp["niche"] : "";
   const stage = typeof sp["stage"] === "string" && isPipelineStage(sp["stage"]) ? sp["stage"] : "";
+  const workType =
+    typeof sp["workType"] === "string" && (SERVICE_CODES as readonly string[]).includes(sp["workType"]) ? sp["workType"] : "";
   const cursor = typeof sp["cursor"] === "string" ? sp["cursor"] : "";
   if (q.length >= 2) filters.set("q", q);
   if (niche) filters.set("niche", niche);
   if (stage) filters.set("stage", stage);
+  if (workType) filters.set("workType", workType);
   if (cursor) filters.set("cursor", cursor);
 
   const result = await api.get(`/v1/workspaces/${workspace.id}/leads?${filters.toString()}`, pageSchema(leadSchema));
@@ -52,10 +66,11 @@ export default async function LeadsPage({
     if (q) params.set("q", q);
     if (niche) params.set("niche", niche);
     if (stage) params.set("stage", stage);
+    if (workType) params.set("workType", workType);
     params.set("cursor", next);
     return `${base}?${params.toString()}`;
   };
-  const filtered = Boolean(q || niche || stage);
+  const filtered = Boolean(q || niche || stage || workType);
 
   return (
     <div className="flex flex-col gap-6">
@@ -120,6 +135,23 @@ export default async function LeadsPage({
               ))}
             </select>
           </div>
+          <div className="flex w-full flex-col gap-1.5 sm:w-56">
+            <label htmlFor="lead-work-type" className="text-xs font-medium text-muted">
+              Tipo de trabalho
+            </label>
+            <select id="lead-work-type" name="workType" defaultValue={workType} className={inputStyles}>
+              <option value="">Todos</option>
+              {WORK_TYPE_OPTION_GROUPS.map((group) => (
+                <optgroup key={group.group} label={group.label}>
+                  {group.options.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </div>
           <button type="submit" className={buttonStyles.secondary}>
             Filtrar
           </button>
@@ -150,12 +182,13 @@ export default async function LeadsPage({
           </EmptyState>
         ) : (
           <div className="overflow-x-auto" role="region" aria-label="Tabela de leads" tabIndex={0}>
-            <table className="w-full min-w-[48rem] text-left text-sm">
+            <table className="w-full min-w-[56rem] text-left text-sm">
               <caption className="sr-only">Leads do workspace</caption>
               <thead>
                 <tr>
                   <th scope="col" className="px-4 py-2.5">Empresa</th>
                   <th scope="col" className="px-4 py-2.5">Etapa</th>
+                  <th scope="col" className="px-4 py-2.5">Tipo de trabalho</th>
                   <th scope="col" className="px-4 py-2.5">Nicho</th>
                   <th scope="col" className="px-4 py-2.5">Cidade</th>
                   <th scope="col" className="px-4 py-2.5">Site</th>
@@ -181,6 +214,9 @@ export default async function LeadsPage({
                     </td>
                     <td className="px-4 py-3">
                       <StatusPill tone={STAGE_TONES[lead.stage]}>{STAGE_LABELS[lead.stage]}</StatusPill>
+                    </td>
+                    <td className="px-4 py-3">
+                      <WorkTypeList workTypes={lead.workTypes.map((w) => w.workType)} suggested={lead.suggestedWorkTypes} />
                     </td>
                     <td className="px-4 py-3">{lead.niche ? NICHES[lead.niche].label : "—"}</td>
                     <td className="px-4 py-3 text-muted">

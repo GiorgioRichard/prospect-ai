@@ -15,9 +15,11 @@ import {
   PIPELINE_STAGES,
   canWrite,
   checkStageChange,
+  sortWorkTypes,
   stageCancelsFollowUps,
   type NicheCode,
   type PipelineStage,
+  type ServiceCode,
 } from "@prospect-ai/domain";
 import { getUserId } from "./auth.js";
 import { HttpError } from "./http-error.js";
@@ -26,6 +28,7 @@ import { decodeCursor, toPage } from "./pagination.js";
 import { cancelFollowUps } from "./suppression.js";
 import { requireActorRole } from "./tenant.js";
 import { parseInput } from "./validation.js";
+import { pendingSuggestions } from "./work-types.js";
 
 const workspaceParamsSchema = z.object({ workspaceId: z.uuid() });
 const leadParamsSchema = z.object({ workspaceId: z.uuid(), leadId: z.uuid() });
@@ -162,6 +165,7 @@ export function createPipelineRouter(prisma: PrismaClient): Router {
               niche: true,
               createdAt: true,
               municipality: { select: { id: true, name: true, uf: true } },
+              workTypes: { select: { workType: true } },
               events: {
                 where: { type: "STAGE_CHANGED" },
                 orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -172,7 +176,17 @@ export function createPipelineRouter(prisma: PrismaClient): Router {
           }),
         ),
       );
-      return { counts, columns };
+      const suggested = await pendingSuggestions(
+        tx,
+        workspaceId,
+        columns.flat().map((lead) => ({
+          id: lead.id,
+          niche: lead.niche,
+          municipalityId: lead.municipality?.id ?? null,
+          workTypeCount: lead.workTypes.length,
+        })),
+      );
+      return { counts, columns, suggested };
     });
 
     const countOf = new Map(data.counts.map((c) => [c.stage, c._count._all]));
@@ -188,6 +202,8 @@ export function createPipelineRouter(prisma: PrismaClient): Router {
           niche: lead.niche as NicheCode | null,
           municipality: lead.municipality ? { ...lead.municipality, uf: lead.municipality.uf.trim() } : null,
           stageSince: (lead.events[0]?.createdAt ?? lead.createdAt).toISOString(),
+          workTypes: sortWorkTypes(lead.workTypes.map((w) => w.workType as ServiceCode)),
+          suggestedWorkTypes: lead.workTypes.length > 0 ? [] : (data.suggested.get(lead.id) ?? []),
         })),
       })),
     };

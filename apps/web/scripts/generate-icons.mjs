@@ -62,6 +62,14 @@ const ICONS = {
   trash: "trash",
   gauge: "speedometer",
   sidebar: "menu-fold-left",
+  // Tipos de trabalho do lead (E18), um por grupo; ver docs/DESIGN-SYSTEM.md.
+  workSite: "monitor",
+  workSocial: "hash",
+  workOnlineAds: "volume-high",
+  workBranding: "pencil",
+  workPrint: "file-document",
+  workSoftware: "cellphone",
+  workOther: "clipboard",
 };
 
 function resolveBody(name) {

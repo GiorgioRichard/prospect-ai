@@ -3,6 +3,7 @@ import { NICHES, STAGE_LABELS, canWrite } from "@prospect-ai/domain";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Icon } from "@/components/icons/icon";
+import { WorkTypeList } from "@/components/work-type";
 import { Card, PageHeader, StatusPill } from "@/components/ui";
 import { STAGE_TONES, timeInStage } from "@/lib/pipeline";
 import { loadWorkspace } from "@/lib/workspace";
@@ -61,6 +62,9 @@ export default async function PipelinePage({ params }: { params: Promise<{ works
                         .filter(Boolean)
                         .join(" · ") || "—"}
                     </p>
+                    <div className="mt-2">
+                      <WorkTypeList workTypes={card.workTypes} suggested={card.suggestedWorkTypes} emptyText="Sem tipo de trabalho" />
+                    </div>
                     <p className="mt-2 flex items-center gap-1 text-xs text-muted">
                       <Icon name="calendar" size={12} /> Nesta etapa há {timeInStage(new Date(card.stageSince), now)}
                     </p>

@@ -1,9 +1,10 @@
 /**
  * Catálogos do perfil comercial (docs/PRD.md, SRS RF02). Versionados: mudanças geram nova versão.
+ * services-v2 (E18): inclui PRINT (impresso) e OTHER (outro), também usados como tipo de trabalho do lead.
  * O mapeamento de nichos para tags do OpenStreetMap é proposta inicial; a cobertura real
  * será medida no E04 (busca OSM) antes de ser considerada validada.
  */
-export const SERVICE_CATALOG_VERSION = "services-v1";
+export const SERVICE_CATALOG_VERSION = "services-v2";
 export const NICHE_CATALOG_VERSION = "niches-v1";
 
 export const SERVICE_CODES = [
@@ -16,6 +17,8 @@ export const SERVICE_CODES = [
   "PAID_TRAFFIC",
   "SYSTEMS",
   "MOBILE_APP",
+  "PRINT",
+  "OTHER",
 ] as const;
 export type ServiceCode = (typeof SERVICE_CODES)[number];
 
@@ -29,6 +32,8 @@ export const SERVICE_LABELS: Readonly<Record<ServiceCode, string>> = {
   PAID_TRAFFIC: "Tráfego pago",
   SYSTEMS: "Sistemas e automação",
   MOBILE_APP: "Aplicativo",
+  PRINT: "Impresso",
+  OTHER: "Outro",
 };
 
 export interface OsmTag {

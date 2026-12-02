@@ -1,4 +1,4 @@
-import { expect, hasNoHorizontalScroll, seedEvidence, seedLead, test } from "../support/fixtures";
+import { api, expect, hasNoHorizontalScroll, seedEvidence, seedLead, test } from "../support/fixtures";
 
 const PAGES = ["", "/pilot", "/radar", "/leads", "/pipeline", "/messages", "/diagnostics", "/evidences", "/settings/suppression", "/settings/members", "/settings/appearance", "/messages/templates", "/search", "/support"];
 
@@ -11,6 +11,27 @@ test("mobile (375 px): telas principais sem rolagem horizontal", async ({ page, 
     if (!(await hasNoHorizontalScroll(page))) wide.push(path || "/");
   }
   expect(wide).toEqual([]);
+});
+
+test("mobile (375 px): tipo de trabalho no detalhe, Leads, Pipeline e Radar", async ({ page, workspace, user, profileId }) => {
+  expect(profileId).toBeTruthy();
+  const marked = await seedLead(workspace.id, { name: "Clínica Marcada com nome comprido para quebrar a linha" });
+  const suggested = await seedLead(workspace.id, { name: "Clínica Sugerida" });
+  await api(user, "PUT", `/v1/workspaces/${workspace.id}/leads/${marked}/work-types`, {
+    workTypes: ["WEBSITE", "SOCIAL_MEDIA", "PRINT", "SYSTEMS", "OTHER"],
+    expected: [],
+  });
+  await page.goto(`${workspace.base}/leads/${suggested}`);
+  const section = page.getByRole("region", { name: "Tipo de trabalho" });
+  await expect(section.getByRole("button", { name: "Aceitar sugestão" })).toBeVisible();
+  await section.getByText("Escolher manualmente").click();
+  const box = await section.getByRole("checkbox", { name: "Impresso" }).locator("xpath=..").boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  expect(await hasNoHorizontalScroll(page)).toBe(true);
+  for (const path of [`/leads/${marked}`, "/leads", "/leads?workType=PRINT", "/pipeline", "/radar"]) {
+    await page.goto(`${workspace.base}${path}`);
+    expect(await hasNoHorizontalScroll(page), path).toBe(true);
+  }
 });
 
 test("mobile: login cabe na tela", async ({ page }) => {

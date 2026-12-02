@@ -12,6 +12,8 @@ Ainda não calibrada; mudanças de pesos ou mapeamentos geram nova versão. Só 
 | Capacidade comercial (15) | sempre desconhecida na v1 (sem fonte com evidência; nunca inventar orçamento) | sempre |
 | Qualidade/atualidade (10) | sinais relevantes com evidência válida ÷ sinais relevantes | serviço sem sinais mapeados |
 
+Catálogo services-v2 (E18): PRINT (impresso) e OTHER (outro) entram no catálogo e podem ser escolhidos no perfil; como BRANDING, ainda não têm sinais auditáveis, então necessidade técnica e qualidade ficam desconhecidas e a confiança tende a baixa. Pesos e mapeamentos dos serviços existentes não mudaram, por isso a versão do score continua score-v1-proposed. O melhor serviço do radar também serve de sugestão de tipo de trabalho do lead (docs/API.md).
+
 Sinais por serviço: WEBSITE = acessível, HTTPS, HTTP→HTTPS, viewport, título; LANDING_PAGE = acessível, HTTPS, viewport, título, meta description; SEO = título, meta description, canonical, noindex, robots.txt. Demais serviços ainda sem sinais auditáveis. Sem capacidade comercial, o máximo é 85.
 
 Confiança = cobertura de pesos conhecidos: alta >= 75%, média >= 50%, baixa abaixo (ação sugerida: revisar antes de priorizar). Radar: execução semanal por perfil (segunda-feira, horário de São Paulo; agendada às 6h e sob demanda, idempotente por semana), leads do nicho e das cidades do perfil, melhor serviço por lead, desempate por pontos, cobertura, atualidade da evidência e ID, até 200 itens em snapshot imutável com fatores, evidências e versão. Intenção fica "sem interação registrada" até o CRM.

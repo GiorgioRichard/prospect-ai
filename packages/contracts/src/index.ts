@@ -236,3 +236,15 @@ export {
   type Activity,
   type ActivityWeek,
 } from "./activity.js";
+export {
+  leadWorkTypeSchema,
+  leadWorkTypesSchema,
+  setLeadWorkTypesBodySchema,
+  workTypeOriginSchema,
+  workTypeSchema,
+  workTypeSuggestionSchema,
+  type LeadWorkType,
+  type LeadWorkTypes,
+  type SetLeadWorkTypesBody,
+  type WorkTypeSuggestionView,
+} from "./work-types.js";
