@@ -1,8 +1,11 @@
 /** Endereços e segredos SÓ de teste (nenhum é segredo real). */
-const authPort = 54321;
-const overpassPort = 54322;
-const apiPort = 4100;
-const webPort = 3100;
+// E2E_PORT_OFFSET desloca todas as portas, para rodar duas suítes ao mesmo tempo na mesma máquina
+// (cada uma com seu banco TEST_DATABASE_URL próprio). Padrão 0: portas de sempre.
+const offset = Number.parseInt(process.env["E2E_PORT_OFFSET"] ?? "0", 10) || 0;
+const authPort = 54321 + offset;
+const overpassPort = 54322 + offset;
+const apiPort = 4100 + offset;
+const webPort = 3100 + offset;
 
 function required(name: string): string {
   const value = process.env[name];
@@ -11,6 +14,8 @@ function required(name: string): string {
 }
 
 export const E2E = {
+  authPort,
+  overpassPort,
   authUrl: `http://localhost:${authPort}`,
   overpassUrl: `http://localhost:${overpassPort}/api/interpreter`,
   apiPort,

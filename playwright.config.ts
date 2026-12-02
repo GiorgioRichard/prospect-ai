@@ -37,7 +37,12 @@ export default defineConfig({
     { name: "mobile", use: { ...devices["Pixel 7"], viewport: { width: 375, height: 812 } }, testMatch: /(mobile|screenshots)\.spec\.ts/ },
   ],
   webServer: [
-    { command: "node e2e/fake-services.mjs", url: `${E2E.authUrl}/health`, reuseExistingServer: false },
+    {
+      command: "node e2e/fake-services.mjs",
+      url: `${E2E.authUrl}/health`,
+      reuseExistingServer: false,
+      env: { FAKE_AUTH_PORT: String(E2E.authPort), FAKE_OVERPASS_PORT: String(E2E.overpassPort) },
+    },
     {
       command: "npm exec -w @prospect-ai/api -- tsx src/server.ts",
       url: `${E2E.apiUrl}/health`,
