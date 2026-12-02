@@ -35,8 +35,10 @@ export const SUPPORT_GUIDE: readonly GuidePhase[] = [
         title: "Entre e crie o workspace",
         icon: "workspace",
         actions: [
-          "Na tela de entrada, informe seu e-mail e use \"Enviar link de acesso\". Abra o link que chega no e-mail.",
+          "Na tela de entrada, use e-mail e senha em \"Entrar\", ou peça um link em \"Enviar link de acesso\" e abra-o neste mesmo navegador.",
+          "Para criar ou trocar a senha, abra \"Minha conta\" no menu do seu avatar. Esqueceu a senha? Use \"Esqueci a senha\" na tela de entrada.",
           "No primeiro acesso, dê um nome ao workspace (sua empresa ou agência) e use \"Criar workspace\".",
+          "Proprietário e Administrador precisam da verificação em duas etapas: em \"Minha conta\", use \"Configurar app autenticador\", leia o QR code com o app do celular e digite o código.",
           "Cada workspace tem dados separados. Para atender outra empresa, crie outro em \"Novo workspace\" no cartão do topo do menu.",
         ],
       },
@@ -45,8 +47,9 @@ export const SUPPORT_GUIDE: readonly GuidePhase[] = [
         title: "Convide a equipe",
         icon: "members",
         actions: [
-          "Peça à pessoa que entre uma vez e copie o \"Seu ID de usuário\" no cartão \"Seu acesso\" da Visão geral.",
-          "Em Configurações › Membros, cole o ID, escolha o papel e use \"Adicionar membro\".",
+          "Em Configurações › Membros, informe o e-mail da pessoa, escolha o papel e use \"Gerar convite\" (Proprietário ou Administrador).",
+          "Copie o link do convite e envie à pessoa pelo canal que preferir. Ele vale 7 dias, serve uma vez e só para aquele e-mail; você pode revogá-lo em \"Convites pendentes\".",
+          "A pessoa abre o link, cria a senha, confirma o e-mail e usa \"Aceitar convite\". Se o papel for Proprietário ou Administrador, ela configura a verificação em duas etapas em seguida.",
           "Proprietário e Administrador gerenciam membros, perfis, importações e aparência; Membro trabalha leads, mensagens e pipeline; Leitor só consulta.",
         ],
         link: { path: "/settings/members", label: "Abrir Membros" },

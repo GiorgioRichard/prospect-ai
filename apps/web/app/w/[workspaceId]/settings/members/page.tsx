@@ -1,9 +1,11 @@
-import { memberSchema, pageSchema } from "@prospect-ai/contracts";
+import { invitationListSchema, memberSchema, pageSchema } from "@prospect-ai/contracts";
 import type { Metadata } from "next";
 import { Card } from "@/components/ui";
 import { ROLE_LABELS, addableRoles, memberRowActions } from "@/lib/member-permissions";
 import { loadWorkspace } from "@/lib/workspace";
-import { AddMemberForm, MemberRoleForm, RemoveMemberForm } from "./member-forms";
+import { AddMemberForm, InviteMemberForm, MemberRoleForm, RemoveMemberForm, RevokeInvitationForm } from "./member-forms";
+
+const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" });
 
 export const metadata: Metadata = { title: "Membros" };
 
@@ -26,6 +28,8 @@ export default async function MembersPage({ params }: { params: Promise<{ worksp
   const members = result.data.items;
   const ownerCount = members.filter((m) => m.role === "OWNER").length;
   const roles = addableRoles(workspace.role);
+  const invitations =
+    roles.length > 0 ? await api.get(`/v1/workspaces/${workspace.id}/invitations`, invitationListSchema) : null;
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
@@ -33,7 +37,67 @@ export default async function MembersPage({ params }: { params: Promise<{ worksp
 
       {roles.length > 0 ? (
         <Card>
-          <h2 className="mb-4 text-base font-semibold tracking-tight">Adicionar membro</h2>
+          <h2 className="mb-4 text-base font-semibold tracking-tight">Convidar por e-mail</h2>
+          <InviteMemberForm workspaceId={workspace.id} roles={roles} />
+        </Card>
+      ) : null}
+
+      {invitations?.ok && invitations.data.items.length > 0 ? (
+        <Card flush>
+          <h2 className="px-6 pt-4 text-base font-semibold tracking-tight">Convites pendentes</h2>
+          <div className="overflow-x-auto" role="region" aria-label="Tabela de convites pendentes" tabIndex={0}>
+            <table className="w-full min-w-[32rem] text-left text-sm">
+              <caption className="sr-only">Convites pendentes do workspace {workspace.name}</caption>
+              <thead className="border-b border-border text-muted">
+                <tr>
+                  <th scope="col" className="px-6 py-3 font-medium">
+                    E-mail
+                  </th>
+                  <th scope="col" className="px-6 py-3 font-medium">
+                    Papel
+                  </th>
+                  <th scope="col" className="px-6 py-3 font-medium">
+                    Validade
+                  </th>
+                  <th scope="col" className="px-6 py-3 font-medium">
+                    Ações
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {invitations.data.items.map((invitation) => (
+                  <tr key={invitation.id} className="border-b border-border last:border-b-0 align-top">
+                    <td className="px-6 py-4 break-all">{invitation.email}</td>
+                    <td className="px-6 py-4">{ROLE_LABELS[invitation.role]}</td>
+                    <td className="px-6 py-4">
+                      {invitation.status === "EXPIRED" ? (
+                        <span className="text-danger">Vencido</span>
+                      ) : (
+                        `Até ${dateFormat.format(new Date(invitation.expiresAt))}`
+                      )}
+                    </td>
+                    <td className="px-6 py-4">
+                      {roles.includes(invitation.role) ? (
+                        <RevokeInvitationForm
+                          workspaceId={workspace.id}
+                          invitationId={invitation.id}
+                          email={invitation.email}
+                        />
+                      ) : (
+                        <span className="text-muted">—</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      ) : null}
+
+      {roles.length > 0 ? (
+        <Card>
+          <h2 className="mb-4 text-base font-semibold tracking-tight">Adicionar por ID de usuário</h2>
           <AddMemberForm workspaceId={workspace.id} roles={roles} />
         </Card>
       ) : null}

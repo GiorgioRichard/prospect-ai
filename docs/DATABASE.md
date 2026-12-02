@@ -21,3 +21,6 @@ Gerar SQL em ambiente descartável, revisar constraints e políticas, testar doi
 
 ## Aparência (E16)
 WorkspaceAppearance: uma linha por workspace (PK organizationId, FK com cascata) com seis cores `#rrggbb` (CHECK no banco), `updatedBy` e `updatedAt`. Sem linha, vale o padrão do design system. RLS no formato do ADR-011: membros leem; OWNER/ADMIN inserem e atualizam com autoria do usuário corrente; sem DELETE pela aplicação (ADR-012).
+
+## Convites (E19)
+Invitation: convite por e-mail para um workspace (FK com cascata) com papel, e-mail normalizado (CHECK minúsculas/sem espaços), `tokenHash` SHA-256 hex (CHECK de formato, único), `invitedBy`, `expiresAt` (CHECK até 30 dias da criação), `acceptedAt/acceptedBy` e `revokedAt/revokedBy` (CHECK: nunca os dois, pares coerentes). Índice parcial único garante um pendente por (workspace, e-mail). RLS no formato do ADR-011: só OWNER/ADMIN leem, criam (com autoria) e revogam; ADMIN não cria nem revoga convite de OWNER; sem DELETE pela aplicação. `app.preview_invitation(hash)` e `app.accept_invitation(hash, email)` são SECURITY DEFINER (prévia sem contexto; aceite com `app.user_id`, uso único com `FOR UPDATE`) — ADR-014.

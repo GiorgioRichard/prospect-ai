@@ -3,8 +3,14 @@ import { createRemoteJWKSet, errors as joseErrors, jwtVerify, type JWTVerifyGetK
 import { z } from "zod";
 import { HttpError } from "./http-error.js";
 
+export type AssuranceLevel = "aal1" | "aal2";
+
 export interface AuthenticatedUser {
   readonly userId: string;
+  /** E-mail do JWT (normalizado); a confirmação é conferida no Supabase quando importa (ADR-014). */
+  readonly email: string | null;
+  /** Nível de garantia da sessão: aal2 = TOTP verificado nesta sessão. Ausente = aal1. */
+  readonly aal: AssuranceLevel;
 }
 
 export type TokenVerifier = (token: string) => Promise<AuthenticatedUser>;
@@ -18,6 +24,8 @@ export interface JwtVerifierOptions {
 /** Apenas chaves assimétricas do Supabase; HS256 legado e `none` são rejeitados. */
 const ALLOWED_ALGORITHMS = ["ES256", "RS256"];
 const subjectSchema = z.uuid();
+const emailClaimSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
+const aalClaimSchema = z.enum(["aal1", "aal2"]);
 
 export function createJwtVerifier(options: JwtVerifierOptions): TokenVerifier {
   return async (token) => {
@@ -38,7 +46,13 @@ export function createJwtVerifier(options: JwtVerifierOptions): TokenVerifier {
     }
     const sub = subjectSchema.safeParse(payload.sub);
     if (!sub.success) throw new HttpError("UNAUTHENTICATED", "Token inválido ou expirado");
-    return { userId: sub.data };
+    const email = emailClaimSchema.safeParse(payload["email"]);
+    const aal = aalClaimSchema.safeParse(payload["aal"]);
+    return {
+      userId: sub.data,
+      email: email.success ? email.data : null,
+      aal: aal.success ? aal.data : "aal1",
+    };
   };
 }
 
@@ -61,6 +75,10 @@ export function requireAuth(verifyToken: TokenVerifier): RequestHandler {
     }
     const user = await verifyToken(match[1]);
     res.locals["userId"] = user.userId;
+    res.locals["email"] = user.email;
+    res.locals["aal"] = user.aal;
+    // Só para repassar ao Supabase na conferência de e-mail confirmado; nunca registrado.
+    res.locals["accessToken"] = match[1];
     next();
   };
 }
@@ -69,4 +87,18 @@ export function getUserId(res: Response): string {
   const value: unknown = res.locals["userId"];
   if (typeof value !== "string") throw new HttpError("UNAUTHENTICATED", "Autenticação obrigatória");
   return value;
+}
+
+export function getAuthContext(res: Response): AuthenticatedUser & { readonly accessToken: string } {
+  const userId = getUserId(res);
+  const email: unknown = res.locals["email"];
+  const aal: unknown = res.locals["aal"];
+  const accessToken: unknown = res.locals["accessToken"];
+  if (typeof accessToken !== "string") throw new HttpError("UNAUTHENTICATED", "Autenticação obrigatória");
+  return {
+    userId,
+    email: typeof email === "string" ? email : null,
+    aal: aal === "aal2" ? "aal2" : "aal1",
+    accessToken,
+  };
 }

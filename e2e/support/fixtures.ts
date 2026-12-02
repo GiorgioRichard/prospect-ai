@@ -9,9 +9,18 @@ export interface TestUser {
   readonly token: string;
 }
 
+export interface SignInOptions {
+  readonly email?: string;
+  /** Nível da sessão (padrão aal2: as suítes antigas agem como OWNER, que exige 2FA — ADR-014). */
+  readonly aal?: "aal1" | "aal2";
+}
+
 /** Cria uma sessão no Supabase falso e grava o cookie no formato do @supabase/ssr. */
-export async function signIn(context: BrowserContext, sub: string = randomUUID()): Promise<TestUser> {
-  const res = await fetch(`${E2E.authUrl}/test/session`, { method: "POST", body: JSON.stringify({ sub }) });
+export async function signIn(context: BrowserContext, sub: string = randomUUID(), options: SignInOptions = {}): Promise<TestUser> {
+  const res = await fetch(`${E2E.authUrl}/test/session`, {
+    method: "POST",
+    body: JSON.stringify({ sub, ...options }),
+  });
   const data = (await res.json()) as { session: { access_token: string; user: { email: string } }; cookieName: string; cookieValue: string };
   await context.addCookies([
     { name: data.cookieName, value: data.cookieValue, domain: "localhost", path: "/", httpOnly: true, sameSite: "Lax" },
@@ -131,4 +140,17 @@ export async function settleAnimations(page: Page) {
       .filter((a) => a.effect?.getTiming().iterations !== Infinity)
       .every((a) => a.playState !== "running"),
   );
+}
+
+/** Último "e-mail" do Supabase falso para o endereço (confirmação de cadastro ou recuperação). */
+export async function lastMail(email: string): Promise<{ type: string; token_hash: string }> {
+  const res = await fetch(`${E2E.authUrl}/test/mail?email=${encodeURIComponent(email)}`);
+  if (!res.ok) throw new Error(`nenhum e-mail para ${email}`);
+  return (await res.json()) as { type: string; token_hash: string };
+}
+
+/** Código TOTP atual para o segredo (faz o papel do app autenticador). */
+export async function totpCode(secret: string): Promise<string> {
+  const res = await fetch(`${E2E.authUrl}/test/totp?secret=${encodeURIComponent(secret)}`);
+  return ((await res.json()) as { code: string }).code;
 }

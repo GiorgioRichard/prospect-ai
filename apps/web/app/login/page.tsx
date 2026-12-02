@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { AuthShell, Notice } from "@/components/auth-shell";
 import { Card } from "@/components/ui";
 import { safeNextPath } from "@/lib/safe-redirect";
-import { LoginForm } from "./login-form";
+import { MagicLinkForm, PasswordLoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Entrar" };
 
@@ -20,19 +21,21 @@ export default async function LoginPage({
   const errorMessage = errorKey ? ERROR_MESSAGES[errorKey] : undefined;
 
   return (
-    <main id="conteudo" className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 px-4 py-12">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">Entrar no Prospect AI</h1>
-        <p className="text-muted">Use seu e-mail para receber um link de acesso.</p>
-      </header>
-      {errorMessage ? (
-        <p role="alert" className="rounded-md border border-danger px-4 py-3 text-sm text-danger">
-          {errorMessage}
-        </p>
-      ) : null}
+    <AuthShell title="Entrar no Prospect AI" description="Use seu e-mail e senha, ou peça um link de acesso.">
+      {errorMessage ? <Notice>{errorMessage}</Notice> : null}
       <Card>
-        <LoginForm next={next} />
+        <h2 className="mb-4 text-base font-semibold tracking-tight">Com senha</h2>
+        <PasswordLoginForm next={next} />
       </Card>
-    </main>
+      <Card>
+        <h2 className="mb-1 text-base font-semibold tracking-tight">Sem senha</h2>
+        <p className="mb-4 text-sm text-muted">Receba um link de acesso no e-mail.</p>
+        <MagicLinkForm next={next} />
+      </Card>
+      <p className="text-sm text-muted">
+        Recebeu um convite? Abra o link do convite para criar sua senha. Quem tem a verificação em duas etapas
+        ativa confirma o código do app autenticador depois de entrar.
+      </p>
+    </AuthShell>
   );
 }

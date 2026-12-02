@@ -54,6 +54,7 @@ describe("loadConfig", () => {
     SUPABASE_JWT_ISSUER: "https://ref.supabase.co/auth/v1",
     SUPABASE_JWKS_URL: "https://ref.supabase.co/auth/v1/.well-known/jwks.json",
     SUPPRESSION_HMAC_KEY: "k".repeat(32),
+    SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
   };
 
   it("aplica padrões de porta e audience", () => {

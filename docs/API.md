@@ -20,4 +20,11 @@ Prefixo `/v1/workspaces/{workspaceId}`; JWT Supabase, membership verificada no s
 | GET /appearance | — | colors, isDefault, updatedAt |
 | PUT /appearance | 6 cores #RRGGBB (OWNER/ADMIN; 422 se contraste < 4,5:1) | aparência |
 | GET /activity?weeks=8 | weeks 2–26 | semanas: start, newLeads, contacted, replied, won (leads distintos por etapa de destino) |
-Rotas públicas separadas GET /public/reports/:token e POST /webhooks/billing. Token não aparece em logs. Idempotency-Key obrigatório em criação de jobs e confirmações; mesma chave com payload diferente retorna 409. OpenAPI completo será produzido antes da implementação de cada épico.
+| GET /invitations | — (OWNER/ADMIN) | convites pendentes/vencidos, sem token |
+| POST /invitations | email, role (OWNER; ADMIN só MEMBER/VIEWER) | 201 invitation + token (uma vez; 7 dias); 409 se já há pendente |
+| DELETE /invitations/:id | — | 204 (revoga na hora) |
+Fora do workspace: POST /v1/invitations/accept {token} aceita o convite com o usuário logado (e-mail confirmado no Supabase e igual ao do convite; 403 com `details.reason` EMAIL_NOT_CONFIRMED ou EMAIL_MISMATCH; 404 neutro para inválido, vencido, revogado ou usado).
+
+**2FA (ADR-014):** o JWT traz `aal`. Escritas (POST/PUT/PATCH/DELETE) em `/v1/workspaces/{workspaceId}/*` por OWNER/ADMIN sem `aal2` recebem 403 `FORBIDDEN` com `details.reason = MFA_REQUIRED`; leituras, criar workspace e aceitar convite não exigem `aal2`.
+
+Rotas públicas separadas GET /public/reports/:token, GET /public/invitations/:token (prévia do convite) e POST /webhooks/billing. Token não aparece em logs. Idempotency-Key obrigatório em criação de jobs e confirmações; mesma chave com payload diferente retorna 409. OpenAPI completo será produzido antes da implementação de cada épico.

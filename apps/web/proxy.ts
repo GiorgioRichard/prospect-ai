@@ -4,7 +4,14 @@ import { buildContentSecurityPolicy, createNonce } from "./lib/csp";
 import { getServerEnv } from "./lib/env";
 import { SESSION_COOKIE_OPTIONS } from "./lib/supabase/cookie-options";
 
-const PUBLIC_PATHS = new Set(["/login", "/auth/callback", "/auth/confirm"]);
+const PUBLIC_PATHS = new Set(["/login", "/login/recuperar", "/auth/callback", "/auth/confirm"]);
+/** Página do desafio 2FA: exige sessão, mas é a única liberada enquanto a sessão está em AAL1. */
+const MFA_CHALLENGE_PATH = "/login/2fa";
+
+/** Convite (/convite/<token>) abre com ou sem sessão: a página decide o que mostrar. */
+function isPublicPath(pathname: string): boolean {
+  return PUBLIC_PATHS.has(pathname) || pathname.startsWith("/convite/");
+}
 
 /**
  * Para toda página: gera nonce/CSP e renova a sessão Supabase nos cookies.
@@ -48,11 +55,23 @@ export async function proxy(request: NextRequest) {
   const isAuthenticated = typeof data?.claims?.sub === "string";
   const { pathname, search } = request.nextUrl;
 
+  // ADR-014: quem tem fator TOTP verificado e entrou só com senha/link (AAL1) passa pelo desafio.
+  let mfaPending = false;
+  if (isAuthenticated && !pathname.startsWith("/auth/")) {
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    mfaPending = aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2";
+  }
+
   let redirectTo: URL | null = null;
-  if (!isAuthenticated && !PUBLIC_PATHS.has(pathname)) {
+  if (!isAuthenticated && !isPublicPath(pathname)) {
     redirectTo = new URL("/login", request.url);
-    if (pathname !== "/") redirectTo.searchParams.set("next", `${pathname}${search}`);
-  } else if (isAuthenticated && pathname === "/login") {
+    if (pathname !== "/" && pathname !== MFA_CHALLENGE_PATH) {
+      redirectTo.searchParams.set("next", `${pathname}${search}`);
+    }
+  } else if (mfaPending && pathname !== MFA_CHALLENGE_PATH && !pathname.startsWith("/auth/")) {
+    redirectTo = new URL(MFA_CHALLENGE_PATH, request.url);
+    if (pathname !== "/" && pathname !== "/login") redirectTo.searchParams.set("next", `${pathname}${search}`);
+  } else if (isAuthenticated && !mfaPending && (pathname === "/login" || pathname === MFA_CHALLENGE_PATH)) {
     redirectTo = new URL("/", request.url);
   }
 
@@ -64,6 +83,11 @@ export async function proxy(request: NextRequest) {
   }
 
   response.headers.set("Content-Security-Policy", csp);
+  // O token do convite está no caminho: não vaza por Referer nem é indexado (como /r/, ADR-010).
+  if (pathname.startsWith("/convite/")) {
+    response.headers.set("Referrer-Policy", "no-referrer");
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
   return response;
 }
 
