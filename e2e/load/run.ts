@@ -114,7 +114,9 @@ async function main() {
     .setExpirationTime("1h")
     .sign(privateKey);
   const prisma = createPrismaClient(appUrl as string);
-  const app = createApp({ verifyToken, prisma, suppressionKey: "load-suppression-key-0123456789abcdef" });
+  // Só leituras: o aceite de convite (único uso do estado da conta) não é exercitado aqui.
+  const accountStatus = () => Promise.resolve({ email: null, emailConfirmed: false });
+  const app = createApp({ verifyToken, prisma, suppressionKey: "load-suppression-key-0123456789abcdef", accountStatus });
   const server = app.listen(0);
   await new Promise((r) => server.once("listening", r));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1/workspaces/${org}`;

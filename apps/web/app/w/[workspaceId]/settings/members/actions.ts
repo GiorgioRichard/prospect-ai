@@ -2,6 +2,8 @@
 
 import {
   addMemberBodySchema,
+  createInvitationBodySchema,
+  createdInvitationSchema,
   memberSchema,
   updateMemberBodySchema,
 } from "@prospect-ai/contracts";
@@ -9,6 +11,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { FormStatus } from "@/components/ui";
+import { getServerEnv } from "@/lib/env";
+import { invitationPath } from "@/lib/invitations";
 import { requireSession } from "@/lib/session";
 
 const idsSchema = z.object({ workspaceId: z.uuid(), userId: z.uuid().optional() });
@@ -62,4 +66,42 @@ export async function removeMember(workspaceId: string, userId: string, _prev: F
   if (userId === ctx.userId) redirect("/");
   revalidatePath(membersPath(workspaceId));
   return { status: "success", message: "Membro removido." };
+}
+
+export type InviteState =
+  | { readonly status: "idle" }
+  | { readonly status: "error"; readonly message: string }
+  | { readonly status: "success"; readonly message: string; readonly link: string; readonly email: string };
+
+/**
+ * Convite por e-mail (ADR-014). O link aparece uma única vez; quem convida o envia pelo canal que
+ * preferir (o produto não dispara mensagens).
+ */
+export async function createInvitation(workspaceId: string, _prev: InviteState, formData: FormData): Promise<InviteState> {
+  if (!idsSchema.safeParse({ workspaceId }).success) return { status: "error", message: "Workspace inválido." };
+  const input = createInvitationBodySchema.safeParse({ email: formData.get("email") ?? "", role: formData.get("role") });
+  if (!input.success) return { status: "error", message: "Informe um e-mail e um papel válidos." };
+
+  const { api } = await requireSession();
+  const result = await api.post(`/v1/workspaces/${workspaceId}/invitations`, createdInvitationSchema, input.data);
+  if (!result.ok) return { status: "error", message: result.error.message };
+
+  revalidatePath(membersPath(workspaceId));
+  return {
+    status: "success",
+    message: "Convite criado. Copie o link e envie para a pessoa: ele não aparece de novo.",
+    link: `${getServerEnv().APP_URL}${invitationPath(result.data.token)}`,
+    email: result.data.invitation.email,
+  };
+}
+
+export async function revokeInvitation(workspaceId: string, invitationId: string, _prev: FormStatus): Promise<FormStatus> {
+  if (!idsSchema.safeParse({ workspaceId, userId: invitationId }).success) {
+    return { status: "error", message: "Convite inválido." };
+  }
+  const { api } = await requireSession();
+  const result = await api.delete(`/v1/workspaces/${workspaceId}/invitations/${invitationId}`);
+  if (!result.ok) return { status: "error", message: result.error.message };
+  revalidatePath(membersPath(workspaceId));
+  return { status: "success", message: "Convite revogado." };
 }

@@ -1,10 +1,12 @@
 openapi: 3.1.0
 info:
   title: Prospect AI API
-  version: 0.14.0
+  version: 0.15.0
   description: >
-    Contratos v1 implementados até o E16 (aparência por workspace). Fonte de verdade dos
-    schemas: packages/contracts (Zod). Regras gerais em docs/API.md.
+    Contratos v1 implementados até o E19 (convites, contas e 2FA — ADR-014). Fonte de verdade dos
+    schemas: packages/contracts (Zod). Regras gerais em docs/API.md. Escritas em
+    /v1/workspaces/{workspaceId}/* feitas por OWNER/ADMIN exigem JWT com aal=aal2; sem isso a
+    resposta é 403 FORBIDDEN com details.reason=MFA_REQUIRED.
 servers:
   - url: http://localhost:4000
 security:
@@ -954,6 +956,116 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/invitations:
+    parameters: [{ $ref: "#/components/parameters/workspaceId" }]
+    get:
+      summary: Convites pendentes e vencidos não usados (OWNER/ADMIN; até 100, mais recentes primeiro). O token nunca volta
+      responses:
+        "200":
+          description: Lista de convites
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Invitation" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Cria convite por e-mail (OWNER; ADMIN apenas MEMBER/VIEWER). Token devolvido uma única vez; validade 7 dias
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, role]
+              properties:
+                email: { type: string, format: email, maxLength: 254, description: Normalizado para minúsculas }
+                role: { $ref: "#/components/schemas/Role" }
+      responses:
+        "201":
+          description: Convite e token (o web monta /convite/{token})
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invitation, token]
+                properties:
+                  invitation: { $ref: "#/components/schemas/Invitation" }
+                  token: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { description: "Papel insuficiente ou MFA_REQUIRED", $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: Já existe convite pendente para o e-mail, $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/invitations/{invitationId}:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: invitationId, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      summary: Revoga convite pendente (OWNER; ADMIN apenas convites MEMBER/VIEWER). O link deixa de funcionar na hora
+      responses:
+        "204": { description: Revogado }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/invitations/accept:
+    post:
+      summary: >
+        Aceita convite com o usuário logado. Exige e-mail confirmado no Supabase (consulta /auth/v1/user com o
+        token do usuário) e igual ao do convite; uso único. Não exige aal2
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties:
+                token: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
+      responses:
+        "200":
+          description: Membro do workspace (ALREADY_MEMBER mantém o papel atual)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [workspaceId, role, outcome]
+                properties:
+                  workspaceId: { type: string, format: uuid }
+                  role: { $ref: "#/components/schemas/Role" }
+                  outcome: { type: string, enum: [ACCEPTED, ALREADY_MEMBER] }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { description: "details.reason EMAIL_NOT_CONFIRMED ou EMAIL_MISMATCH", $ref: "#/components/responses/Error" }
+        "404": { description: Convite inválido, vencido, revogado ou já usado, $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "503": { description: Supabase Auth indisponível, $ref: "#/components/responses/Error" }
+  /public/invitations/{token}:
+    get:
+      summary: Prévia pública do convite (sem autenticação). Mesma 404 para inválido, vencido, revogado ou usado
+      security: []
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" } }
+      responses:
+        "200":
+          description: "Cache-Control no-store; X-Robots-Tag noindex, nofollow"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [workspaceName, email, role, expiresAt]
+                properties:
+                  workspaceName: { type: string }
+                  email: { type: string }
+                  role: { $ref: "#/components/schemas/Role" }
+                  expiresAt: { type: string, format: date-time }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
   /public/reports/{token}:
     get:
       summary: Rota pública (sem autenticação) — PDF de link válido; mesma 404 para inválido, expirado ou revogado. Token não é registrado em log
@@ -1308,6 +1420,17 @@ components:
     cursor: { name: cursor, in: query, required: false, schema: { type: string, maxLength: 200 } }
     limit: { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
   responses:
+    Invitation:
+      type: object
+      required: [id, email, role, status, invitedBy, expiresAt, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+        status: { type: string, enum: [PENDING, EXPIRED] }
+        invitedBy: { type: string, format: uuid }
+        expiresAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
     Error:
       description: Envelope de erro
       content:
@@ -1560,4 +1683,5 @@ components:
           enum: [UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, CONFLICT, INVALID_INPUT, QUOTA_EXCEEDED, PROVIDER_UNAVAILABLE, INTERNAL]
         message: { type: string }
         requestId: { type: string, format: uuid }
-        details: {}
+        details:
+          description: "Ex.: { reason: MFA_REQUIRED | EMAIL_NOT_CONFIRMED | EMAIL_MISMATCH } em 403 de conta (ADR-014)"

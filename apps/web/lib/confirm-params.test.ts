@@ -12,11 +12,17 @@ describe("parseConfirmParams", () => {
     expect(parseConfirmParams(new URLSearchParams({ token_hash: HASH, type: "magiclink" }))?.type).toBe("magiclink");
   });
 
+  it("aceita confirmação de cadastro, recuperação e troca de e-mail (E19)", () => {
+    for (const type of ["signup", "recovery", "email_change"]) {
+      expect(parseConfirmParams(new URLSearchParams({ token_hash: HASH, type }))?.type).toBe(type);
+    }
+  });
+
   it.each([
     {},
     { token_hash: HASH },
     { type: "email" },
-    { token_hash: HASH, type: "recovery" },
+    { token_hash: HASH, type: "invite" },
     { token_hash: "curto", type: "email" },
     { token_hash: `${HASH}<script>`, type: "email" },
   ])("rejeita %j", (params) => {

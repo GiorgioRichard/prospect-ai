@@ -27,12 +27,21 @@ import { createProfilesRouter } from "./profiles.js";
 import { createSuppressionRouter } from "./suppression.js";
 import { createRadarRouter } from "./radar.js";
 import { createWorkspacesRouter } from "./workspaces.js";
+import type { AccountStatusLookup } from "./account-status.js";
+import {
+  createAcceptInvitationRouter,
+  createInvitationsRouter,
+  createPublicInvitationsRouter,
+} from "./invitations.js";
+import { requireMfaForAdmins } from "./mfa.js";
 
 export interface AppDependencies {
   readonly verifyToken: TokenVerifier;
   readonly prisma: PrismaClient;
   /** Chave do HMAC de supressão (ADR-009). */
   readonly suppressionKey: string;
+  /** Estado da conta no Supabase (e-mail confirmado) para o aceite de convites (ADR-014). */
+  readonly accountStatus: AccountStatusLookup;
   /** Limites de requisição (padrão em rate-limit.ts; os testes reduzem). */
   readonly rateLimits?: RateLimits;
 }
@@ -52,7 +61,12 @@ export function createApp(deps: AppDependencies): Express {
   });
 
   // Rotas públicas separadas (API.md): sem autenticação, sem contexto de workspace.
-  app.use("/public", createRateLimiter(limits.public, byPath), createPublicReportsRouter(deps.prisma));
+  app.use(
+    "/public",
+    createRateLimiter(limits.public, byPath),
+    createPublicReportsRouter(deps.prisma),
+    createPublicInvitationsRouter(deps.prisma),
+  );
 
   // Autenticação e, em seguida, limites por usuário (contadores compartilhados por todas as rotas).
   const auth = [
@@ -60,11 +74,15 @@ export function createApp(deps: AppDependencies): Express {
     createRateLimiter(limits.read, byUser("read")),
     createRateLimiter(limits.write, byUser("write")),
   ];
+  // ADR-014: escrita de OWNER/ADMIN no workspace exige sessão AAL2.
+  const workspaceAuth = [...auth, requireMfaForAdmins(deps.prisma)];
   app.use("/v1/municipalities", auth, createMunicipalitiesRouter(deps.prisma));
-  app.use("/v1/workspaces/:workspaceId/profiles", auth, createProfilesRouter(deps.prisma));
+  app.use("/v1/invitations", auth, createAcceptInvitationRouter(deps.prisma, deps.accountStatus));
+  app.use("/v1/workspaces/:workspaceId/profiles", workspaceAuth, createProfilesRouter(deps.prisma));
   app.use(
     "/v1/workspaces/:workspaceId",
-    auth,
+    workspaceAuth,
+    createInvitationsRouter(deps.prisma),
     createJobsRouter(deps.prisma),
     createImportsRouter(deps.prisma),
     createLeadsRouter(deps.prisma),

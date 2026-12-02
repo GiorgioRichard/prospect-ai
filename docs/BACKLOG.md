@@ -17,4 +17,5 @@
 | E14 | P2 | billing | E02 | webhook duplicado seguro |
 | E15 | P2 | propostas/agentes | E12 | aprovação humana |
 | E16 | P1 | UI responsiva, tema claro/escuro e aparência | E02 | 375 px sem rolagem, axe nos dois temas, contraste AA bloqueado na API |
+| E19 | P1 | Convites por e-mail, senha com verificação de e-mail e 2FA (TOTP) | E02, E16 | Convite de uso único com hash e RLS; aceite só com o mesmo e-mail confirmado; login por senha ou link; recuperação; TOTP obrigatório para OWNER/ADMIN no web e na API; e2e com Supabase falso; ADR-014 |
 Definition of done: requisitos rastreados, testes, revisão, migração segura, documentação, acessibilidade e observabilidade; nenhum segredo ou dado real em fixtures.

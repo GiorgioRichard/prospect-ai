@@ -283,6 +283,12 @@ export default async function WorkspaceLayout({
                   </p>
                 ) : null}
                 <Link
+                  href="/conta"
+                  className="flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-sm text-muted hover:bg-surface-2 hover:text-text lg:min-h-9"
+                >
+                  <Icon name="settings" size={16} /> Minha conta
+                </Link>
+                <Link
                   href={`${base}/support`}
                   className="flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-sm text-muted hover:bg-surface-2 hover:text-text lg:min-h-9"
                 >

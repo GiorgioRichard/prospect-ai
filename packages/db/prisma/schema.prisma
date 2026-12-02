@@ -30,6 +30,27 @@ model Organization {
   messageTemplates MessageTemplate[]
   pilotPlans       PilotPlan[]
   appearance       WorkspaceAppearance?
+  invitations      Invitation[]
+}
+
+/// Convite por e-mail (E19, ADR-014). Só o hash do token; pendente único por (workspace, e-mail)
+/// via índice parcial "Invitation_pending_email_key" (existe só na migração).
+model Invitation {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  email          String
+  role           Role
+  tokenHash      String       @unique @db.Char(64)
+  invitedBy      String       @db.Uuid
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  acceptedBy     String?      @db.Uuid
+  revokedAt      DateTime?
+  revokedBy      String?      @db.Uuid
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, createdAt])
 }
 
 /// Referência global (IBGE), somente leitura para a aplicação; sem tenant.

@@ -9,6 +9,8 @@ const configSchema = z.object({
   /** Ex.: https://<ref>.supabase.co/auth/v1/.well-known/jwks.json */
   SUPABASE_JWKS_URL: z.url(),
   JWT_AUDIENCE: z.string().min(1).default("authenticated"),
+  /** Chave publicável (pública) do Supabase: só para consultar /auth/v1/user com o token do usuário. */
+  SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
   /** Chave do HMAC de supressão (ADR-009); nunca em logs ou respostas. */
   SUPPRESSION_HMAC_KEY: z.string().min(32),
 });
@@ -19,6 +21,7 @@ export interface ApiConfig {
   readonly jwtIssuer: string;
   readonly jwksUrl: string;
   readonly jwtAudience: string;
+  readonly supabasePublishableKey: string;
   readonly suppressionKey: string;
 }
 
@@ -35,6 +38,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): ApiConfig {
     jwtIssuer: c.SUPABASE_JWT_ISSUER,
     jwksUrl: c.SUPABASE_JWKS_URL,
     jwtAudience: c.JWT_AUDIENCE,
+    supabasePublishableKey: c.SUPABASE_PUBLISHABLE_KEY,
     suppressionKey: c.SUPPRESSION_HMAC_KEY,
   };
 }

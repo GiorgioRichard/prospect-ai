@@ -1,12 +1,15 @@
 import { z } from "zod";
 
-/** Tipos de OTP aceitos no link do e-mail. Outros fluxos (recuperação, convite) entram quando existirem. */
+/** Tipos de OTP aceitos no link do e-mail (link mágico, confirmação de cadastro, recuperação, troca de e-mail). */
 const confirmParamsSchema = z.object({
   token_hash: z.string().min(16).max(512).regex(/^[A-Za-z0-9_-]+$/),
-  type: z.enum(["email", "magiclink"]),
+  type: z.enum(["email", "magiclink", "signup", "recovery", "email_change"]),
 });
 
-export type ConfirmParams = { tokenHash: string; type: "email" | "magiclink" };
+export type ConfirmParams = {
+  tokenHash: string;
+  type: "email" | "magiclink" | "signup" | "recovery" | "email_change";
+};
 
 export function parseConfirmParams(searchParams: URLSearchParams): ConfirmParams | null {
   const parsed = confirmParamsSchema.safeParse({

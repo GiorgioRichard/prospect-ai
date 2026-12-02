@@ -13,6 +13,8 @@ const appEnv = {
   SUPABASE_JWT_ISSUER: `${E2E.authUrl}/auth/v1`,
   SUPABASE_JWKS_URL: `${E2E.authUrl}/auth/v1/.well-known/jwks.json`,
   SUPPRESSION_HMAC_KEY: E2E.suppressionKey,
+  // Chave publicável falsa: a API consulta /auth/v1/user do Supabase falso no aceite de convite.
+  SUPABASE_PUBLISHABLE_KEY: "e2e-publishable-key",
 };
 
 export default defineConfig({

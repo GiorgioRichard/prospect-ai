@@ -1,5 +1,15 @@
 # Changelog
 
+## Não lançado — E19 contas: convites, senha e verificação em duas etapas
+- ADR-014: Supabase Auth continua o provedor (nenhuma `service_role`); convite próprio com token de 256 bits guardado só como hash, 7 dias, uso único e revogação; aceite exige sessão com o mesmo e-mail e e-mail confirmado consultado no Supabase; TOTP obrigatório para Proprietário/Admin.
+- Banco: tabela `Invitation` com RLS (OWNER/ADMIN; ADMIN não convida OWNER), pendente único por e-mail, `app.preview_invitation` e `app.accept_invitation` (SECURITY DEFINER). Migração `20261201190000_invitations`.
+- API: `GET/POST /v1/workspaces/:id/invitations`, `DELETE /v1/workspaces/:id/invitations/:invitationId`, `POST /v1/invitations/accept`, `GET /public/invitations/:token`; claims `email` e `aal` no JWT; escrita de OWNER/ADMIN sem `aal2` → 403 com `details.reason = MFA_REQUIRED`. Nova variável `SUPABASE_PUBLISHABLE_KEY` na API. OpenAPI 0.15.0.
+- Web: entrada com senha ou link mágico, "Esqueci a senha", página do convite (criar senha, confirmar e-mail, aceitar), Minha conta (criar/trocar senha) e verificação em duas etapas (QR + chave em texto, desafio no login, remover app); Configurações › Membros com "Gerar convite", link copiável exibido uma vez e convites pendentes com revogação; adição por ID mantida como alternativa. Mensagens sem enumeração e limite de tentativas por IP e por e-mail/usuário.
+- Guia do Suporte atualizado ("Entre e crie o workspace" e "Convide a equipe").
+- Docs: ADR-014, SECURITY.md, API.md, DATABASE.md, BACKLOG.md e SUPABASE-AUTH-SETUP.md (o que ligar no painel do Supabase e o procedimento de recuperação do 2FA).
+- e2e: Supabase falso com usuários, senha, confirmação, recuperação e TOTP (RFC 6238); 5 testes novos (convite completo, revogação e e-mail errado, senha/recuperação, 2FA obrigatório com matrícula e desafio, membro sem 2FA) com axe e 375 px nas telas novas.
+- Testes: 535 no total (domínio 115, banco 64, contratos 7, provedores 95, API 131, web 94, worker 29); e2e 28 aprovados e 4 pulados (capturas sob demanda), com `E2E_PORT_OFFSET=30`.
+
 ## Não lançado — E16 UI responsiva, tema claro/escuro e aparência por workspace
 - ADR-012 (aguardando aprovação): tokens CSS como contrato; tema `light | dark | system` no cookie `pa-theme` lido no servidor (`data-theme` no `<html>`, sem script inline); cores por workspace em `WorkspaceAppearance` com RLS no formato do ADR-011 e `CHECK #rrggbb`; contraste WCAG AA conferido no domínio e imposto na API; variáveis injetadas num `<style nonce>` gerado só de cores validadas.
 - Shell novo: barra lateral fixa a partir de 1024 px e gaveta `<dialog>` com botão de menu abaixo disso; menu em grupos (Prospecção, Contato, Qualidade); Configurações num item fixo no rodapé, com abas (Perfis comerciais, Membros, Supressão, Aparência); barra superior com busca de leads, alternador sol/lua e menu da conta (e-mail, Sair); na gaveta do celular o alternador fica no rodapé.

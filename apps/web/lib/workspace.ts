@@ -1,5 +1,6 @@
 import { workspaceSchema, type Workspace } from "@prospect-ai/contracts";
-import { notFound } from "next/navigation";
+import { requiresMfa } from "@prospect-ai/domain";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { z } from "zod";
 import { requireSession, type AuthenticatedContext } from "./session";
@@ -18,6 +19,10 @@ export const loadWorkspace = cache(
     if (!result.ok) {
       if (result.status === 404) notFound();
       throw new Error(`Falha ao carregar workspace (requestId ${result.error.requestId})`);
+    }
+    // ADR-014: Proprietário/Admin só usam o workspace com 2FA confirmado nesta sessão.
+    if (requiresMfa(result.data.role) && ctx.aal !== "aal2") {
+      redirect(`/conta/2fa?obrigatorio=1&next=${encodeURIComponent(`/w/${workspaceId}`)}`);
     }
     return { ...ctx, workspace: result.data };
   },

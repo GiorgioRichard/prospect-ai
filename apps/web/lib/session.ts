@@ -6,6 +6,8 @@ import { createSupabaseServerClient } from "./supabase/server";
 export interface AuthenticatedContext {
   readonly userId: string;
   readonly email: string | null;
+  /** aal2 = código do app autenticador confirmado nesta sessão (ADR-014). */
+  readonly aal: "aal1" | "aal2";
   readonly api: ApiClient;
 }
 
@@ -27,6 +29,7 @@ export async function requireSession(): Promise<AuthenticatedContext> {
   return {
     userId: claims.sub,
     email: typeof claims.email === "string" ? claims.email : null,
+    aal: claims.aal === "aal2" ? "aal2" : "aal1",
     api: createApiClient({ baseUrl: getServerEnv().API_URL, accessToken }),
   };
 }

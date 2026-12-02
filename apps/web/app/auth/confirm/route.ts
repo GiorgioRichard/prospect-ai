@@ -6,7 +6,8 @@ import { safeNextPath } from "@/lib/safe-redirect";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /**
- * Magic link via token_hash (template de e-mail do Supabase aponta para cá).
+ * Links do e-mail via token_hash (templates do Supabase apontam para cá): link mágico,
+ * confirmação de cadastro, recuperação de senha e troca de e-mail (docs/SUPABASE-AUTH-SETUP.md).
  * Diferente do PKCE, funciona mesmo que o link seja aberto em outro navegador;
  * o token é de uso único e expira rápido.
  */
@@ -19,7 +20,9 @@ export async function GET(request: NextRequest) {
   if (params) {
     const supabase = await createSupabaseServerClient();
     const { error } = await supabase.auth.verifyOtp({ token_hash: params.tokenHash, type: params.type });
-    if (!error) return NextResponse.redirect(new URL(next, request.url));
+    // Recuperação de senha: a sessão vale só para definir a senha nova em Minha conta.
+    const destination = params.type === "recovery" ? "/conta?recuperacao=1" : next;
+    if (!error) return NextResponse.redirect(new URL(destination, request.url));
     console.error("[web] falha ao validar link de login", error.name, error.status);
   }
 
