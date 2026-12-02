@@ -20,9 +20,9 @@ describe("guia do Suporte", () => {
     .flatMap((a) => [...a.matchAll(/"([^"]+)"/g)].map((m) => m[1] ?? ""))
     .filter((label) => !DYNAMIC.has(label));
 
-  it("tem 16 passos com ids únicos", () => {
+  it("tem 17 passos com ids únicos", () => {
     const ids = SUPPORT_GUIDE.flatMap((p) => p.steps.map((s) => s.id));
-    expect(SUPPORT_STEP_COUNT).toBe(16);
+    expect(SUPPORT_STEP_COUNT).toBe(17);
     expect(new Set(ids).size).toBe(ids.length);
   });
 

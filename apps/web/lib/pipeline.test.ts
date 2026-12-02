@@ -22,5 +22,14 @@ describe("pipeline na interface", () => {
       title: "Outro membro anotou",
       detail: "Ligar dia 5",
     });
+    expect(
+      describeLeadEvent(
+        { ...base, actorId: me, type: "WORK_TYPES_CHANGED", payload: { from: [], to: ["WEBSITE", "PRINT"], acceptedSuggestion: true } },
+        me,
+      ),
+    ).toEqual({
+      title: "Você aceitou a sugestão e mudou o tipo de trabalho",
+      detail: "De: nenhum. Para: Site institucional, Impresso.",
+    });
   });
 });

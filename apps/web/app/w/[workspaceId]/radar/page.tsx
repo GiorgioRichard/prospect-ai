@@ -10,6 +10,9 @@ import { ACTION_LABELS, CONFIDENCE_LABELS, CONFIDENCE_STYLES, FACTOR_LABELS, FAC
 import { loadWorkspace } from "@/lib/workspace";
 import { AutoRefresh } from "../jobs/[jobId]/job-live";
 import { FeedbackForm, GenerateRadarButton } from "./radar-forms";
+import { Icon } from "@/components/icons/icon";
+import { WorkTypeChip } from "@/components/work-type";
+import { workTypeIcon } from "@/lib/work-types";
 
 export const metadata: Metadata = { title: "Radar" };
 
@@ -260,7 +263,9 @@ export default async function RadarPage({
                   </th>
                   <td className="px-3 py-3">
                     <p className="font-medium">{scoreLabel(item)}</p>
-                    <p className="text-xs text-muted">{SERVICE_LABELS[item.service]}</p>
+                    <p className="mt-1 text-xs">
+                      <WorkTypeChip code={item.service} />
+                    </p>
                     <details className="mt-1">
                       <summary className="cursor-pointer text-xs text-primary">Fatores e evidências</summary>
                       <ul className="mt-1 flex flex-col gap-0.5 text-xs">
@@ -276,7 +281,8 @@ export default async function RadarPage({
                       {item.services.length > 1 ? (
                         <ul className="mt-2 flex flex-col gap-0.5 text-xs text-muted">
                           {item.services.slice(1).map((s) => (
-                            <li key={s.service}>
+                            <li key={s.service} className="flex items-center gap-1">
+                              <Icon name={workTypeIcon(s.service)} size={12} />
                               {SERVICE_LABELS[s.service]}: {scoreLabel(s)} · confiança {CONFIDENCE_LABELS[s.confidence].toLowerCase()}
                             </li>
                           ))}

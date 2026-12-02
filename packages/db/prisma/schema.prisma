@@ -127,6 +127,7 @@ model Lead {
   events         LeadEvent[]
   duplicateOf    LeadDuplicateCandidate[] @relation("candidateLead")
   duplicates     LeadDuplicateCandidate[] @relation("existingLead")
+  workTypes      LeadWorkType[]
 
   @@unique([organizationId, id])
   @@index([organizationId, stage, createdAt])
@@ -263,6 +264,21 @@ model LeadEvent {
   createdAt      DateTime @default(now())
 
   @@index([organizationId, leadId, createdAt])
+}
+
+/// Tipo de trabalho prospectado no lead (E18): código do catálogo de serviços, com origem e autoria.
+/// Sugestões não são gravadas sozinhas; a linha nasce quando a pessoa aceita (SUGGESTED) ou marca (MANUAL).
+model LeadWorkType {
+  organizationId String   @db.Uuid
+  leadId         String   @db.Uuid
+  lead           Lead     @relation(fields: [organizationId, leadId], references: [organizationId, id], onDelete: Cascade)
+  workType       String
+  origin         String
+  setBy          String   @db.Uuid
+  createdAt      DateTime @default(now())
+
+  @@id([leadId, workType])
+  @@index([organizationId, workType, leadId])
 }
 
 /// Opt-out por HMAC do contato normalizado (ADR-009); o contato em claro não é guardado.

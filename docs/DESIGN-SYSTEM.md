@@ -7,7 +7,7 @@ Barra lateral (≥ 1024 px) e gaveta com botão de menu (< 1024 px, `<dialog>` m
 - **Contato**: Mensagens, Diagnósticos.
 - **Qualidade**: Revisão de evidências, Piloto.
 - **Configurações** (um item, abas na página): Perfis comerciais, Membros, Supressão, Aparência.
-- **Suporte**: passo a passo do zero ao primeiro cliente (16 passos em 5 etapas, atalho para cada tela, regras de ouro e perguntas frequentes). Conteúdo em `apps/web/lib/support-guide.ts`; um teste confere que todo botão citado entre aspas existe na interface.
+- **Suporte**: passo a passo do zero ao primeiro cliente (17 passos em 5 etapas, atalho para cada tela, regras de ouro e perguntas frequentes). Conteúdo em `apps/web/lib/support-guide.ts`; um teste confere que todo botão citado entre aspas existe na interface.
 
 Topo da barra: marca Prospect AI e cartão do workspace (iniciais, nome, papel; abre "Trocar workspace"). Rodapé fixo (fora da rolagem): Suporte e Configurações; na gaveta do celular também o alternador sol/lua. Item ativo com `aria-current="page"`, fundo `primary-soft` e texto `primary`.
 
@@ -58,6 +58,22 @@ Inter (SIL OFL 1.1, servida pelo app via `next/font`), com `cv11`/`ss01`. Títul
 - `Card` (`flush` para tabelas de borda a borda), `Button` (primary, secondary, danger, ghost), `inputStyles` (anel de foco `primary-ring`), `StatusPill` (ponto + texto; tom por etapa em `STAGE_TONES`), `TableScroll`, `FormMessage`.
 - `TabNav`: abas sublinhadas como links com `aria-current`; rolam no próprio contêiner no celular.
 - `Icon`: Material Design Line (line-md, MIT), SVG inline gerado por `npm run icons -w @prospect-ai/web`; decorativo (`aria-hidden`) salvo quando é o único conteúdo (`label`). Animações congeladas no estado final.
+- `WorkTypeChip` / `WorkTypeList` (E18, `components/work-type.tsx`): tipo de trabalho do lead com ícone do grupo e rótulo do serviço sempre visível (o ícone é decorativo, nunca aparece sozinho). Marcado = pílula `primary-soft`; sugerido = borda tracejada `border-strong`, texto `muted` e a palavra "Sugerido:" (a diferença não depende de cor). Usado em Leads, Pipeline, detalhe do lead e Radar.
+
+### Ícones de tipo de trabalho (E18)
+Um ícone line-md por grupo (`lib/work-types.ts`, mapa `WORK_TYPE_GROUP_ICONS`; grupos em `packages/domain/src/work-types.ts`). Só ícones sem `<mask>`/`id`: o mesmo ícone repete várias vezes na página e ids repetidos quebrariam o HTML (teste em `lib/work-types.test.ts`).
+
+| Grupo | Serviços do catálogo | Nome no app | line-md |
+|---|---|---|---|
+| Site | Site institucional, Landing page, Loja virtual | `workSite` | `monitor` |
+| Redes sociais | Gestão de redes sociais | `workSocial` | `hash` |
+| Divulgação online | SEO, Tráfego pago | `workOnlineAds` | `volume-high` |
+| Identidade visual | Identidade visual / branding | `workBranding` | `pencil` |
+| Impresso | Impresso | `workPrint` | `file-document` |
+| Sistemas e apps | Sistemas e automação, Aplicativo | `workSoftware` | `cellphone` |
+| Outro | Outro | `workOther` | `clipboard` |
+
+Contraste: o ícone usa `currentColor` sobre os mesmos tokens do texto (`primary` sobre `primary-soft`, `muted` sobre `surface`), já AA nos dois temas.
 
 ## Responsivo e toque
 375 px sem rolagem horizontal em todas as telas (e2e). Tabelas largas rolam dentro do próprio contêiner focável (`tabIndex=0`), nunca a página. Alvos de toque de 44 px abaixo de `sm` e 40 px acima (Fitts). Campos com 16 px no celular (sem zoom do iOS).

@@ -2,6 +2,7 @@ import { EVIDENCE_STATUSES, SIGNAL_CODES } from "@prospect-ai/domain";
 import { z } from "zod";
 import { pipelineStageSchema } from "./pipeline.js";
 import { municipalityIdSchema, municipalitySchema, nicheCodeSchema } from "./profiles.js";
+import { leadWorkTypeSchema, workTypeSchema } from "./work-types.js";
 
 export const leadSourceSchema = z.object({
   provider: z.string(),
@@ -30,6 +31,10 @@ export const leadSchema = z.object({
   latitude: z.number().nullable(),
   longitude: z.number().nullable(),
   sources: z.array(leadSourceSchema),
+  /** Tipos de trabalho marcados (E18), na ordem do catálogo. */
+  workTypes: z.array(leadWorkTypeSchema),
+  /** Sugestão do sistema; vazia quando já há tipos marcados ou não há base para sugerir. */
+  suggestedWorkTypes: z.array(workTypeSchema),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -41,6 +46,8 @@ export const leadListQuerySchema = z.object({
   stage: pipelineStageSchema.optional(),
   municipalityId: z.coerce.number().pipe(municipalityIdSchema).optional(),
   niche: nicheCodeSchema.optional(),
+  /** Só tipos marcados (sugestões não entram no filtro). */
+  workType: workTypeSchema.optional(),
   q: z.string().trim().min(2).max(100).optional(),
 });
 export type LeadListQuery = z.infer<typeof leadListQuerySchema>;

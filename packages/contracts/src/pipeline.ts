@@ -1,6 +1,7 @@
 import { LOST_REASONS, PIPELINE_NOTE_MAX_LENGTH, PIPELINE_STAGES } from "@prospect-ai/domain";
 import { z } from "zod";
 import { municipalitySchema, nicheCodeSchema } from "./profiles.js";
+import { workTypeSchema } from "./work-types.js";
 
 export const pipelineStageSchema = z.enum(PIPELINE_STAGES);
 export const lostReasonSchema = z.enum(LOST_REASONS);
@@ -50,6 +51,11 @@ export const leadEventSchema = z.discriminatedUnion("type", [
     type: z.literal("LEAD_MERGED"),
     payload: z.object({ mergedLeadId: z.uuid(), mergedName: z.string(), reason: z.string() }),
   }),
+  z.object({
+    ...eventBase,
+    type: z.literal("WORK_TYPES_CHANGED"),
+    payload: z.object({ from: z.array(workTypeSchema), to: z.array(workTypeSchema), acceptedSuggestion: z.boolean() }),
+  }),
 ]);
 export type LeadEvent = z.infer<typeof leadEventSchema>;
 
@@ -67,6 +73,10 @@ export const pipelineCardSchema = z.object({
   municipality: municipalitySchema.nullable(),
   /** Data da última mudança de etapa (ou da criação, se nunca mudou). */
   stageSince: z.iso.datetime(),
+  /** Tipos de trabalho marcados (E18). */
+  workTypes: z.array(workTypeSchema),
+  /** Sugestão do sistema quando ainda não há tipo marcado. */
+  suggestedWorkTypes: z.array(workTypeSchema),
 });
 export type PipelineCard = z.infer<typeof pipelineCardSchema>;
 

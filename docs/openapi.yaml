@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Prospect AI API
-  version: 0.14.0
+  version: 0.15.0
   description: >
-    Contratos v1 implementados até o E16 (aparência por workspace). Fonte de verdade dos
+    Contratos v1 implementados até o E18 (tipo de trabalho do lead). Fonte de verdade dos
     schemas: packages/contracts (Zod). Regras gerais em docs/API.md.
 servers:
   - url: http://localhost:4000
@@ -654,6 +654,52 @@ paths:
                   nextCursor: { type: [string, "null"] }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/leads/{leadId}/work-types:
+    parameters:
+      - { $ref: "#/components/parameters/workspaceId" }
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: Tipos de trabalho marcados e a sugestão do sistema (radar mais recente ou perfis comerciais do nicho)
+      responses:
+        "200":
+          description: Tipos e sugestão
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeadWorkTypes" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      summary: Substitui os tipos de trabalho (OWNER/ADMIN/MEMBER); grava WORK_TYPES_CHANGED no histórico
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [workTypes, expected]
+              properties:
+                workTypes: { type: array, maxItems: 5, uniqueItems: true, items: { $ref: "#/components/schemas/WorkType" } }
+                expected:
+                  type: array
+                  maxItems: 20
+                  items: { $ref: "#/components/schemas/WorkType" }
+                  description: Conjunto que a pessoa viu; se o atual for outro, 409
+                acceptSuggestion:
+                  type: boolean
+                  default: false
+                  description: Tipos novos que estão na sugestão atual ficam SUGGESTED; os demais MANUAL
+      responses:
+        "200":
+          description: Tipos gravados e sugestão
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeadWorkTypes" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
   /v1/workspaces/{workspaceId}/pipeline:
     parameters: [{ $ref: "#/components/parameters/workspaceId" }]
     get:
@@ -679,7 +725,7 @@ paths:
                           type: array
                           items:
                             type: object
-                            required: [id, name, stage, version, niche, municipality, stageSince]
+                            required: [id, name, stage, version, niche, municipality, stageSince, workTypes, suggestedWorkTypes]
                             properties:
                               id: { type: string, format: uuid }
                               name: { type: string }
@@ -688,6 +734,11 @@ paths:
                               niche: { type: [string, "null"] }
                               municipality: { type: [object, "null"] }
                               stageSince: { type: string, format: date-time }
+                              workTypes: { type: array, items: { $ref: "#/components/schemas/WorkType" } }
+                              suggestedWorkTypes:
+                                type: array
+                                items: { $ref: "#/components/schemas/WorkType" }
+                                description: Sugestão do sistema, só quando o lead não tem tipo marcado
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
   /v1/workspaces/{workspaceId}/suppression:
@@ -1170,6 +1221,7 @@ paths:
         - { name: municipalityId, in: query, required: false, schema: { type: integer } }
         - { name: niche, in: query, required: false, schema: { type: string } }
         - { name: q, in: query, required: false, schema: { type: string, minLength: 2, maxLength: 100 } }
+        - { name: workType, in: query, required: false, description: Só tipos marcados (sugestões não entram), schema: { $ref: "#/components/schemas/WorkType" } }
       responses:
         "200":
           description: Página de leads
@@ -1354,11 +1406,11 @@ components:
       required: [id, type, actorId, payload, createdAt]
       properties:
         id: { type: string, format: uuid }
-        type: { type: string, enum: [STAGE_CHANGED, NOTE, LEAD_MERGED, MESSAGE_SENT, OPT_OUT] }
+        type: { type: string, enum: [STAGE_CHANGED, NOTE, LEAD_MERGED, MESSAGE_SENT, OPT_OUT, WORK_TYPES_CHANGED] }
         actorId: { type: [string, "null"], format: uuid }
         payload:
           type: object
-          description: "STAGE_CHANGED: { from, to, lostReason, note }. NOTE: { text }. LEAD_MERGED: { mergedLeadId, mergedName, reason }"
+          description: "STAGE_CHANGED: { from, to, lostReason, note }. NOTE: { text }. LEAD_MERGED: { mergedLeadId, mergedName, reason }. WORK_TYPES_CHANGED: { from: WorkType[], to: WorkType[], acceptedSuggestion }"
         createdAt: { type: string, format: date-time }
     RadarRun:
       type: object
@@ -1427,7 +1479,7 @@ components:
       type: array
       minItems: 1
       uniqueItems: true
-      items: { type: string, enum: [WEBSITE, LANDING_PAGE, ECOMMERCE, SEO, BRANDING, SOCIAL_MEDIA, PAID_TRAFFIC, SYSTEMS, MOBILE_APP] }
+      items: { type: string, enum: [WEBSITE, LANDING_PAGE, ECOMMERCE, SEO, BRANDING, SOCIAL_MEDIA, PAID_TRAFFIC, SYSTEMS, MOBILE_APP, PRINT, OTHER] }
     NicheCodes:
       description: Catálogo niches-v1 com mapeamento para tags OSM; sem repetição
       type: array
@@ -1521,7 +1573,7 @@ components:
         finishedAt: { type: [string, "null"], format: date-time }
     Lead:
       type: object
-      required: [id, name, stage, version, niche, municipality, website, domain, phone, email, street, houseNumber, district, postcode, latitude, longitude, sources, createdAt, updatedAt]
+      required: [id, name, stage, version, niche, municipality, website, domain, phone, email, street, houseNumber, district, postcode, latitude, longitude, sources, workTypes, suggestedWorkTypes, createdAt, updatedAt]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -1549,8 +1601,36 @@ components:
               externalId: { type: string, example: node/123 }
               license: { type: [string, "null"], example: ODbL-1.0 }
               observedAt: { type: string, format: date-time }
+        workTypes: { type: array, items: { $ref: "#/components/schemas/LeadWorkType" } }
+        suggestedWorkTypes:
+          type: array
+          items: { $ref: "#/components/schemas/WorkType" }
+          description: Sugestão do sistema (listagem, detalhe, criação); vazia quando há tipo marcado ou não há base
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    WorkType:
+      type: string
+      description: Código do catálogo de serviços services-v2 (E18)
+      enum: [WEBSITE, LANDING_PAGE, ECOMMERCE, SEO, BRANDING, SOCIAL_MEDIA, PAID_TRAFFIC, SYSTEMS, MOBILE_APP, PRINT, OTHER]
+    LeadWorkType:
+      type: object
+      required: [workType, origin, setBy, createdAt]
+      properties:
+        workType: { $ref: "#/components/schemas/WorkType" }
+        origin: { type: string, enum: [SUGGESTED, MANUAL], description: "SUGGESTED = sugestão aceita; MANUAL = marcado à mão" }
+        setBy: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+    LeadWorkTypes:
+      type: object
+      required: [items, suggestion]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/LeadWorkType" } }
+        suggestion:
+          type: object
+          required: [workTypes, basis]
+          properties:
+            workTypes: { type: array, items: { $ref: "#/components/schemas/WorkType" } }
+            basis: { type: [string, "null"], enum: [RADAR, PROFILE, null] }
     Error:
       type: object
       required: [code, message, requestId]
