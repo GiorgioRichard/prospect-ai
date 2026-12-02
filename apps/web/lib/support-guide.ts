@@ -233,6 +233,18 @@ export const SUPPORT_GUIDE: readonly GuidePhase[] = [
         ],
         link: { path: "/pilot", label: "Abrir Piloto" },
       },
+      {
+        id: "backup",
+        title: "Guarde um backup",
+        icon: "download",
+        actions: [
+          "Em Configurações › Backup, use \"Baixar backup\" (Proprietário ou Administrador). O arquivo traz perfis, buscas, leads, etapas, notas e quem pediu opt-out.",
+          "Para restaurar, escolha o arquivo e use \"Ver prévia\": nada é gravado até você conferir quantos itens são novos e quantos já existem.",
+          "Escolha o que fazer com o que já existe, marque a confirmação e use \"Restaurar backup\". Leads repetidos não são duplicados.",
+        ],
+        tip: "O arquivo tem contatos comerciais: guarde em local seguro. Mensagens, diagnósticos em PDF e links de compartilhamento não entram no backup.",
+        link: { path: "/settings/backup", label: "Abrir Backup" },
+      },
     ],
   },
 ];

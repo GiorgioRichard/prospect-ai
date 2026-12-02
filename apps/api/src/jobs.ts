@@ -5,6 +5,8 @@ import { z } from "zod";
 import {
   auditJobPayloadSchema,
   auditJobResultSchema,
+  backupRestorePayloadSchema,
+  backupRestoreResultSchema,
   createSearchJobBodySchema,
   diagnosticJobPayloadSchema,
   diagnosticJobResultSchema,
@@ -57,7 +59,7 @@ export function toJob(row: JobRow): Job {
     const r = jobResultSchema.safeParse(row.result);
     return r.success ? r.data : null;
   };
-  // O "input" (linhas do CSV) e o "report" nunca são devolvidos aqui.
+  // O "input" (linhas do CSV, conteúdo do backup) e o "report" nunca são devolvidos aqui.
   const typed =
     row.type === "CSV_IMPORT"
       ? { type: "CSV_IMPORT" as const, payload: importJobPayloadSchema.parse(row.payload), result: leadResult() }
@@ -76,6 +78,15 @@ export function toJob(row: JobRow): Job {
               payload: diagnosticJobPayloadSchema.parse(row.payload),
               result: (() => {
                 const r = diagnosticJobResultSchema.safeParse(row.result);
+                return r.success ? r.data : null;
+              })(),
+            }
+          : row.type === "BACKUP_RESTORE"
+          ? {
+              type: "BACKUP_RESTORE" as const,
+              payload: backupRestorePayloadSchema.parse(row.payload),
+              result: (() => {
+                const r = backupRestoreResultSchema.safeParse(row.result);
                 return r.success ? r.data : null;
               })(),
             }

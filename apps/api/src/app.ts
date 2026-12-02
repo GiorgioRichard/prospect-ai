@@ -12,6 +12,7 @@ import { DEFAULT_RATE_LIMITS, byPath, byUser, createRateLimiter, type RateLimits
 import { HttpError } from "./http-error.js";
 import { createAppearanceRouter } from "./appearance.js";
 import { createAuditsRouter } from "./audits.js";
+import { createBackupRouter } from "./backup.js";
 import { createDiagnosticsRouter, createPublicReportsRouter } from "./diagnostics.js";
 import { createDuplicatesRouter } from "./duplicates.js";
 import { createEvidencesRouter } from "./evidences.js";
@@ -79,6 +80,7 @@ export function createApp(deps: AppDependencies): Express {
     createPilotRouter(deps.prisma),
     createAppearanceRouter(deps.prisma),
     createActivityRouter(deps.prisma),
+    createBackupRouter(deps.prisma, deps.suppressionKey),
   );
   app.use("/v1/workspaces", auth, createWorkspacesRouter(deps.prisma));
 

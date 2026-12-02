@@ -6,7 +6,7 @@ test("suporte: menu abre o passo a passo e os atalhos levam às telas", async ({
 
   await expect(page).toHaveURL(`${workspace.base}/support`);
   await expect(page.getByRole("heading", { level: 1, name: "Do zero ao primeiro cliente" })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 3 })).toHaveCount(16);
+  await expect(page.getByRole("heading", { level: 3 })).toHaveCount(17);
 
   // Índice de etapas leva à seção.
   await page.getByRole("navigation", { name: "Etapas do guia" }).getByRole("link", { name: /Abordar/ }).click();

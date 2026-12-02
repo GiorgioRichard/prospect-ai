@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { uniqueArray } from "./arrays.js";
+import { backupRestorePayloadSchema, backupRestoreResultSchema } from "./backup-job.js";
 import { municipalityIdSchema, nicheCodeSchema } from "./profiles.js";
 
 export const JOB_LIMITS = { defaultResults: 200, maxResults: 1000 } as const;
@@ -8,7 +9,7 @@ export const jobStatusSchema = z.enum(["QUEUED", "RUNNING", "SUCCEEDED", "PARTIA
 export type JobStatus = z.infer<typeof jobStatusSchema>;
 export const ACTIVE_JOB_STATUSES: readonly JobStatus[] = ["QUEUED", "RUNNING"];
 
-export const jobTypeSchema = z.enum(["OSM_SEARCH", "CSV_IMPORT", "AUDIT", "RADAR", "DIAGNOSTIC"]);
+export const jobTypeSchema = z.enum(["OSM_SEARCH", "CSV_IMPORT", "AUDIT", "RADAR", "DIAGNOSTIC", "BACKUP_RESTORE"]);
 export type JobType = z.infer<typeof jobTypeSchema>;
 
 /** Header Idempotency-Key (docs/API.md): obrigatório na criação de jobs. */
@@ -171,6 +172,12 @@ export const jobSchema = z.discriminatedUnion("type", [
     type: z.literal("DIAGNOSTIC"),
     payload: diagnosticJobPayloadSchema,
     result: diagnosticJobResultSchema.nullable(),
+  }),
+  z.object({
+    ...jobBaseShape,
+    type: z.literal("BACKUP_RESTORE"),
+    payload: backupRestorePayloadSchema,
+    result: backupRestoreResultSchema.nullable(),
   }),
 ]);
 export type Job = z.infer<typeof jobSchema>;

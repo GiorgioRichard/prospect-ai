@@ -62,6 +62,11 @@ export function decideRemoveMember(removal: MemberRemoval): MembershipDecision {
   return ALLOWED;
 }
 
+/** Backup e restauração do workspace (E17): mesmos papéis da importação. */
+export function canManageBackups(role: WorkspaceRole): boolean {
+  return role === "OWNER" || role === "ADMIN";
+}
+
 /** Importação em massa traz responsabilidade pela origem dos dados: só OWNER e ADMIN (E04b). */
 export function canImportData(role: WorkspaceRole): boolean {
   return role === "OWNER" || role === "ADMIN";

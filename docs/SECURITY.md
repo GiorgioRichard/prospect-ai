@@ -19,6 +19,9 @@ Revisão do código inteiro contra este modelo de ameaças e o OWASP (Top 10 202
 | CSV injection | Exportação de linhas rejeitadas neutraliza `= + - @` e tab/CR; métricas do piloto só têm números e códigos de nicho | packages/providers/src/csv |
 | Segredos e logs | Nada versionado além de `.env.example`; erros internos registram só tipo e requestId | apps/api/src/app.ts |
 | Dependências | `npm audit`: 0 vulnerabilidades (produção e desenvolvimento) | package-lock.json |
+| Backup (E17) | Só OWNER/ADMIN exportam e restauram; o arquivo não leva segredos, tokens, PDFs, mensagens nem hashes de supressão (opt-out vai só como canal marcado e é recriado com a chave do destino); restauração valida schema estrito, limites, checksum (detecta corrupção, não é assinatura) e cidades antes de gravar, grava só no workspace do usuário via RLS e falha fechada se o papel mudou | apps/api/src/backup.ts, apps/worker/src/backup-restore-job.ts (ADR-014) |
 | Prompt injection | Sem IA no runtime hoje; texto externo nunca entra nas mensagens (frases fixas por sinal) e todo envio é manual. Guardrails obrigatórios antes de ligar IA no [ADR-013](adr/ADR-013-ai-guardrails-prompt-injection.md) | packages/domain/src/messaging.ts |
+
+O arquivo de backup contém contatos comerciais de empresas: a tela orienta guardá-lo em local seguro.
 
 Pendências fora do código: rede isolada da auditoria em produção (ADR-008), revisão jurídica/LGPD e pentest antes do lançamento, limite de requisições compartilhado quando houver mais de uma réplica.

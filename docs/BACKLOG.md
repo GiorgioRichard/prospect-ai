@@ -17,4 +17,5 @@
 | E14 | P2 | billing | E02 | webhook duplicado seguro |
 | E15 | P2 | propostas/agentes | E12 | aprovação humana |
 | E16 | P1 | UI responsiva, tema claro/escuro e aparência | E02 | 375 px sem rolagem, axe nos dois temas, contraste AA bloqueado na API |
+| E17 | P1 | backup das buscas comerciais (exportar e restaurar) | E04, E08, E09 | arquivo versionado com checksum, prévia sem gravar, restauração em transação única sem duplicar, opt-out preservado, isolamento entre workspaces |
 Definition of done: requisitos rastreados, testes, revisão, migração segura, documentação, acessibilidade e observabilidade; nenhum segredo ou dado real em fixtures.

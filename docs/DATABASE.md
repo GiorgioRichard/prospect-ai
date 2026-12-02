@@ -21,3 +21,6 @@ Gerar SQL em ambiente descartável, revisar constraints e políticas, testar doi
 
 ## Aparência (E16)
 WorkspaceAppearance: uma linha por workspace (PK organizationId, FK com cascata) com seis cores `#rrggbb` (CHECK no banco), `updatedBy` e `updatedAt`. Sem linha, vale o padrão do design system. RLS no formato do ADR-011: membros leem; OWNER/ADMIN inserem e atualizam com autoria do usuário corrente; sem DELETE pela aplicação (ADR-012).
+
+## Backup (E17)
+Sem tabela nova (ADR-014). `Job_type_valid` aceita `BACKUP_RESTORE` e `LeadEvent_type_valid` aceita `BACKUP_RESTORED`. A restauração roda no worker numa única transação como `app_user`, em nome de quem pediu (policies de sempre). Eventos restaurados têm `actorId` = quem restaurou, a data original e `payload.restored.originalActorId`. Jobs de busca restaurados entram já concluídos, com `idempotencyKey = restore-<id original>`, o que torna a restauração repetível sem duplicar. `Job.input` guarda o conteúdo validado do backup, como as linhas do CSV, e não é devolvido pela API. `withUserContext` aceita `timeoutMs` (a restauração usa 5 min; o padrão do Prisma, 5 s, continua para o resto).
