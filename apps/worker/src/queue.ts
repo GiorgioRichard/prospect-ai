@@ -59,7 +59,8 @@ export async function completeJob(
   jobId: string,
   worker: string,
   status: FinalStatus,
-  result: JobResult | null,
+  /** Resultado do tipo do job (JobResult, AuditJobResult, BackupRestoreResult...). */
+  result: JobResult | object | null,
   errors: JobError[],
 ): Promise<boolean> {
   const rows = await prisma.$queryRaw<{ complete_job: boolean }[]>`

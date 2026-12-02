@@ -22,6 +22,7 @@ export default async function SettingsLayout({
             { href: `${base}/members`, label: "Membros", icon: "members" },
             { href: `${base}/suppression`, label: "Supressão", icon: "suppression" },
             { href: `${base}/appearance`, label: "Aparência", icon: "appearance" },
+            { href: `${base}/backup`, label: "Backup", icon: "download" },
           ]}
         />
       </div>

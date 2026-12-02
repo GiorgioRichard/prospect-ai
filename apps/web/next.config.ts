@@ -9,8 +9,8 @@ if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   experimental: {
-    // Upload de CSV de até 5 MB (E04b) + folga para o multipart.
-    serverActions: { bodySizeLimit: "6mb" },
+    // Maior upload: arquivo de backup de até 10 MB (E17; CSV vai até 5 MB) + folga para o multipart.
+    serverActions: { bodySizeLimit: "11mb" },
   },
   async headers() {
     return [

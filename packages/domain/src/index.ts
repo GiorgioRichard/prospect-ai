@@ -31,6 +31,7 @@ export {
 export {
   ROLES,
   canImportData,
+  canManageBackups,
   canManageMembers,
   canWrite,
   decideAddMember,
@@ -215,3 +216,19 @@ export {
   type ActivityCounts,
   type ActivityMetric,
 } from "./activity.js";
+export {
+  BACKUP_CONFLICT_MODES,
+  BACKUP_CONFLICT_MODE_LABELS,
+  BACKUP_FORMAT,
+  BACKUP_LIMITS,
+  BACKUP_SCHEMA_VERSION,
+  LeadDedupIndex,
+  backupChecksum,
+  canonicalJson,
+  leadFieldPatch,
+  planLeadRestore,
+  unionValues,
+  type BackupConflictMode,
+  type DedupLead,
+  type LeadMatch,
+} from "./backup.js";

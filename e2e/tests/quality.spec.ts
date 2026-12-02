@@ -16,6 +16,7 @@ const PAGES = [
   "/settings/members",
   "/settings/suppression",
   "/settings/appearance",
+  "/settings/backup",
   "/support",
 ];
 

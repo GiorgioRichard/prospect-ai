@@ -5,6 +5,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { Card } from "@/components/ui";
+import { BACKUP_CONFLICT_MODE_LABELS } from "@prospect-ai/domain";
+import { formatBackupDate } from "@/lib/backup";
 import { JOB_STATUS_LABELS, isActiveJob, percent } from "@/lib/jobs";
 import { loadWorkspace } from "@/lib/workspace";
 import { AutoRefresh, CancelJobForm } from "./job-live";
@@ -28,6 +30,7 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
   const isAudit = job.type === "AUDIT";
   const isRadar = job.type === "RADAR";
   const isDiagnostic = job.type === "DIAGNOSTIC";
+  const isBackup = job.type === "BACKUP_RESTORE";
 
   // Nomes das cidades para a tabela de cobertura (só buscas).
   const cityIds = job.type === "OSM_SEARCH" ? job.payload.municipalityIds.slice(0, 100) : [];
@@ -36,7 +39,7 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
     : null;
   const names = new Map(lookup?.ok ? lookup.data.items.map((m) => [m.id, `${m.name}/${m.uf}`] as const) : []);
   const cityName = (id: number) => names.get(id) ?? `IBGE ${id}`;
-  const unit = isImport ? "linhas válidas" : isAudit ? "sites" : isRadar ? "leads avaliados" : "combinações de cidade e nicho";
+  const unit = isImport ? "linhas válidas" : isBackup ? "leads do arquivo" : isAudit ? "sites" : isRadar ? "leads avaliados" : "combinações de cidade e nicho";
   const progressText =
     job.progress.total > 0 ? `${job.progress.processed} de ${job.progress.total} ${unit}` : "Aguardando";
 
@@ -44,13 +47,13 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
     <div className="flex max-w-4xl flex-col gap-6">
       <AutoRefresh active={active} />
       <Link
-        href={isRadar ? `${base}/radar` : isImport || isAudit ? `${base}/leads` : `${base}/search`}
+        href={isBackup ? `${base}/settings/backup` : isRadar ? `${base}/radar` : isImport || isAudit ? `${base}/leads` : `${base}/search`}
         className="text-sm text-primary underline"
       >
-        {isRadar ? "← Radar" : isImport || isAudit ? "← Leads" : "← Buscar empresas"}
+        {isBackup ? "← Backup" : isRadar ? "← Radar" : isImport || isAudit ? "← Leads" : "← Buscar empresas"}
       </Link>
       <h1 className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">
-        {isImport ? "Importação de CSV" : isAudit ? "Auditoria de sites" : isRadar ? "Radar semanal" : isDiagnostic ? "Diagnóstico em PDF" : "Busca de empresas"}
+        {isBackup ? "Restauração de backup" : isImport ? "Importação de CSV" : isAudit ? "Auditoria de sites" : isRadar ? "Radar semanal" : isDiagnostic ? "Diagnóstico em PDF" : "Busca de empresas"}
       </h1>
 
       <Card>
@@ -66,7 +69,7 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
               max={Math.max(job.progress.total, 1)}
               value={job.progress.processed}
               className="mr-2 align-middle"
-              aria-label={isImport ? "Progresso da importação" : isAudit ? "Progresso da auditoria" : isRadar ? "Progresso do radar" : "Progresso da busca"}
+              aria-label={isBackup ? "Progresso da restauração" : isImport ? "Progresso da importação" : isAudit ? "Progresso da auditoria" : isRadar ? "Progresso do radar" : "Progresso da busca"}
             />
             {progressText}
           </dd>
@@ -101,6 +104,22 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
             <>
               <dt className="text-muted">Nichos</dt>
               <dd>{job.payload.niches.map((n) => NICHES[n].label).join(", ")}</dd>
+            </>
+          ) : job.type === "BACKUP_RESTORE" ? (
+            <>
+              <dt className="text-muted">Arquivo</dt>
+              <dd className="break-all">{job.payload.fileName}</dd>
+              <dt className="text-muted">Origem</dt>
+              <dd>
+                {job.payload.sourceWorkspaceName}, exportado em {formatBackupDate(job.payload.exportedAt)}
+              </dd>
+              <dt className="text-muted">O que já existia</dt>
+              <dd>{BACKUP_CONFLICT_MODE_LABELS[job.payload.conflictMode]}</dd>
+              <dt className="text-muted">No arquivo</dt>
+              <dd>
+                {job.payload.counts.profiles} perfis · {job.payload.counts.jobs} buscas e importações · {job.payload.counts.leads} leads ·{" "}
+                {job.payload.counts.events} registros de histórico
+              </dd>
             </>
           ) : job.type === "CSV_IMPORT" ? (
             <>
@@ -159,6 +178,30 @@ export default async function JobPage({ params }: { params: Promise<{ workspaceI
           <p className="mt-2 text-sm">
             Versão {job.result.version} pronta · {job.result.issues} pontos de atenção · {Math.round(job.result.pdfBytes / 1024)} KB
           </p>
+        </Card>
+      ) : null}
+
+      {job.type === "BACKUP_RESTORE" && job.result ? (
+        <Card>
+          <h2 className="text-base font-semibold tracking-tight">Resultado</h2>
+          <ul className="mt-2 flex flex-col gap-1 text-sm">
+            <li>
+              Perfis: {job.result.profilesCreated} novos · {job.result.profilesUpdated} atualizados · {job.result.profilesSkipped} mantidos
+            </li>
+            <li>
+              Leads: {job.result.leadsCreated} novos · {job.result.leadsUpdated} atualizados · {job.result.leadsSkipped} mantidos
+              {job.result.possibleDuplicates > 0 ? ` · ${job.result.possibleDuplicates} para revisar como possível duplicado` : ""}
+            </li>
+            <li>
+              Buscas e importações: {job.result.jobsRestored} restauradas · {job.result.jobsSkipped} já estavam aqui
+            </li>
+            <li>
+              {job.result.eventsRestored} registros de histórico · {job.result.suppressionsRestored} supressões de contato recriadas
+            </li>
+          </ul>
+          <Link href={`${base}/leads`} className="mt-4 inline-block text-primary underline">
+            Ver leads
+          </Link>
         </Card>
       ) : null}
 

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { PrismaClient } from "@prospect-ai/db";
 import type { BusinessProvider, Fetcher } from "@prospect-ai/providers";
 import { runAuditJob } from "./audit-job.js";
+import { runBackupRestoreJob } from "./backup-restore-job.js";
 import { runDiagnosticJob } from "./diagnostic-job.js";
 import { expireEvidences } from "./expiry.js";
 import { runImportJob } from "./import-job.js";
@@ -42,6 +43,7 @@ export async function processNextJob(deps: WorkerDeps & { workerId: string }): P
   if (job.type === "AUDIT") return runAuditJob(job, { ...deps, worker: deps.workerId });
   if (job.type === "RADAR") return runRadarJob(job, { ...deps, worker: deps.workerId });
   if (job.type === "DIAGNOSTIC") return runDiagnosticJob(job, { ...deps, worker: deps.workerId });
+  if (job.type === "BACKUP_RESTORE") return runBackupRestoreJob(job, { ...deps, worker: deps.workerId });
   await completeJob(deps.prisma, job.id, deps.workerId, "FAILED", null, [
     { scope: "job", message: `Tipo de job desconhecido: ${job.type}` },
   ]);

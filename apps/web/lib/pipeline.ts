@@ -24,13 +24,19 @@ export function describeLeadEvent(event: LeadEvent, currentUserId: string): { ti
   switch (event.type) {
     case "STAGE_CHANGED": {
       const reason = event.payload.lostReason ? ` (${LOST_REASON_LABELS[event.payload.lostReason]})` : "";
+      const moved = `de ${STAGE_LABELS[event.payload.from]} para ${STAGE_LABELS[event.payload.to]}${reason}`;
       return {
-        title: `${who} moveu de ${STAGE_LABELS[event.payload.from]} para ${STAGE_LABELS[event.payload.to]}${reason}`,
+        title: event.payload.restored ? `Etapa restaurada do backup: ${moved}` : `${who} moveu ${moved}`,
         detail: event.payload.note,
       };
     }
     case "NOTE":
-      return { title: `${who} anotou`, detail: event.payload.text };
+      return { title: event.payload.restored ? "Nota restaurada do backup" : `${who} anotou`, detail: event.payload.text };
+    case "BACKUP_RESTORED":
+      return {
+        title: `${who} ${event.payload.outcome === "CREATED" ? "restaurou este lead" : "atualizou este lead"} de um backup de “${event.payload.sourceWorkspaceName}”`,
+        detail: null,
+      };
     case "MESSAGE_SENT":
       return { title: `${who} confirmou o envio de mensagem por ${MESSAGE_CHANNEL_LABELS[event.payload.channel]}`, detail: null };
     case "OPT_OUT":

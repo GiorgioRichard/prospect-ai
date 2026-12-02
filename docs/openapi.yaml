@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Prospect AI API
-  version: 0.14.0
+  version: 0.15.0
   description: >
-    Contratos v1 implementados até o E16 (aparência por workspace). Fonte de verdade dos
+    Contratos v1 implementados até o E17 (backup das buscas comerciais). Fonte de verdade dos
     schemas: packages/contracts (Zod). Regras gerais em docs/API.md.
 servers:
   - url: http://localhost:4000
@@ -1103,6 +1103,85 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/backup:
+    parameters: [{ $ref: "#/components/parameters/workspaceId" }]
+    get:
+      summary: Baixa o backup do workspace (OWNER/ADMIN; E17, ADR-014)
+      description: >
+        Arquivo JSON prospect-ai.backup versão 1 com perfis comerciais, jobs OSM_SEARCH/CSV_IMPORT concluídos
+        (os 2.000 mais recentes), leads com fontes, etapa, notas, histórico de etapas e canais com opt-out.
+        Sem segredos, tokens, PDFs, evidências, mensagens nem hashes de supressão. 409 se o workspace passa de
+        5.000 leads ou 50.000 eventos.
+      responses:
+        "200":
+          description: Arquivo de backup (Content-Disposition attachment)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupFile" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/backup/preview:
+    parameters: [{ $ref: "#/components/parameters/workspaceId" }]
+    post:
+      summary: Prévia da restauração (OWNER/ADMIN); valida o arquivo e não grava nada
+      description: >
+        Recusa com 422 arquivo acima de 10 MB, que não é JSON, fora do schema (campo desconhecido, contagem
+        diferente do conteúdo, IDs repetidos, versão não suportada, acima dos limites), com checksum diferente
+        ou com cidade fora do IBGE. A deduplicação é a mesma da restauração.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        "200":
+          description: Prévia
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupPreview" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/workspaces/{workspaceId}/backup/restore:
+    parameters: [{ $ref: "#/components/parameters/workspaceId" }]
+    post:
+      summary: Restaura um backup (OWNER/ADMIN); enfileira job BACKUP_RESTORE
+      description: >
+        Mesmas validações da prévia. O worker grava numa transação única em nome de quem pediu. KEEP só
+        acrescenta o que é novo; FILL também completa campos vazios e acrescenta notas e histórico; REPLACE troca
+        campos e etapa (com evento). Opt-out é recriado em qualquer modo. Mesma Idempotency-Key com o mesmo
+        arquivo e modo devolve o mesmo job; com outro, 409.
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 8, maxLength: 100 } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, conflictMode, confirm]
+              properties:
+                file: { type: string, format: binary }
+                conflictMode: { type: string, enum: [KEEP, FILL, REPLACE] }
+                confirm: { type: string, enum: ["true"], description: Confirmação explícita }
+      responses:
+        "202":
+          description: Job de restauração na fila
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
   /v1/workspaces/{workspaceId}/duplicates:
     parameters: [{ $ref: "#/components/parameters/workspaceId" }]
     get:
@@ -1470,12 +1549,75 @@ components:
         version: { type: integer, minimum: 0 }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    BackupFile:
+      type: object
+      description: Arquivo de backup v1 (schema completo em packages/contracts/src/backup.ts; campos desconhecidos são recusados)
+      required: [format, schemaVersion, exportedAt, workspace, counts, checksum, data]
+      additionalProperties: false
+      properties:
+        format: { type: string, enum: [prospect-ai.backup] }
+        schemaVersion: { type: integer, enum: [1] }
+        exportedAt: { type: string, format: date-time }
+        workspace: { type: object, required: [name], properties: { name: { type: string } } }
+        counts:
+          type: object
+          required: [profiles, jobs, leads, events]
+          properties:
+            profiles: { type: integer }
+            jobs: { type: integer }
+            leads: { type: integer }
+            events: { type: integer }
+        checksum: { type: string, pattern: "^[0-9a-f]{64}$", description: SHA-256 de data em JSON canônico (chaves ordenadas) }
+        data:
+          type: object
+          required: [profiles, jobs, leads]
+          properties:
+            profiles: { type: array, maxItems: 100, items: { type: object } }
+            jobs: { type: array, maxItems: 2000, items: { type: object } }
+            leads:
+              type: array
+              maxItems: 5000
+              items:
+                type: object
+                description: Lead com campos, stage, sources (até 20), events NOTE/STAGE_CHANGED (até 500) e optOut (EMAIL/PHONE)
+    BackupPreview:
+      type: object
+      required: [source, fileHash, profiles, leads, jobs, events, optOuts, duplicateSamples, existingProfileNames]
+      properties:
+        source:
+          type: object
+          properties:
+            workspaceName: { type: string }
+            exportedAt: { type: string, format: date-time }
+            schemaVersion: { type: integer }
+        fileHash: { type: string }
+        profiles: { type: object, properties: { total: { type: integer }, new: { type: integer }, existing: { type: integer } } }
+        leads:
+          type: object
+          properties:
+            total: { type: integer }
+            new: { type: integer }
+            duplicates: { type: integer }
+            possibleDuplicates: { type: integer }
+        jobs: { type: object, properties: { total: { type: integer }, new: { type: integer }, alreadyRestored: { type: integer } } }
+        events: { type: integer }
+        optOuts: { type: integer }
+        duplicateSamples:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              existingName: { type: string }
+              reason: { type: string, enum: [SOURCE, CNPJ, DOMAIN, PHONE, NAME_AND_CITY] }
+        existingProfileNames: { type: array, items: { type: string } }
     Job:
       type: object
       required: [id, type, status, payload, progress, result, errors, attempts, cancelRequested, createdAt, startedAt, finishedAt]
       properties:
         id: { type: string, format: uuid }
-        type: { type: string, enum: [OSM_SEARCH, CSV_IMPORT, AUDIT, RADAR], description: "CSV_IMPORT: payload é o resumo da importação. AUDIT: payload { leadIds } e result { audited, inconclusive, skippedNoWebsite, evidences, conflicts }. RADAR: payload { profileId, weekStart } e result { runId, candidates, items }" }
+        type: { type: string, enum: [OSM_SEARCH, CSV_IMPORT, AUDIT, RADAR, DIAGNOSTIC, BACKUP_RESTORE], description: "BACKUP_RESTORE: payload { fileName, fileHash, sourceWorkspaceName, exportedAt, schemaVersion, conflictMode, counts, requestedBy, requestedAt } e result { profilesCreated, profilesUpdated, profilesSkipped, leadsCreated, leadsUpdated, leadsSkipped, possibleDuplicates, jobsRestored, jobsSkipped, eventsRestored, suppressionsRestored }. CSV_IMPORT: payload é o resumo da importação. AUDIT: payload { leadIds } e result { audited, inconclusive, skippedNoWebsite, evidences, conflicts }. RADAR: payload { profileId, weekStart } e result { runId, candidates, items }" }
         status: { type: string, enum: [QUEUED, RUNNING, SUCCEEDED, PARTIAL, FAILED, CANCELED] }
         payload:
           type: object

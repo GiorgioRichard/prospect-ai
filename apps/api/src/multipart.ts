@@ -38,7 +38,9 @@ export function readMultipart(req: Request, maxFileBytes: number): Promise<Uploa
     parser.on("file", (_name, stream, info) => {
       const chunks: Buffer[] = [];
       stream.on("data", (chunk: Buffer) => chunks.push(chunk));
-      stream.on("limit", () => fail(new HttpError("INVALID_INPUT", "O arquivo passa de 5 MB.")));
+      stream.on("limit", () =>
+        fail(new HttpError("INVALID_INPUT", `O arquivo passa de ${Math.round(maxFileBytes / (1024 * 1024))} MB.`)),
+      );
       stream.on("close", () => {
         file = { name: (info.filename || "arquivo.csv").slice(0, 200), bytes: new Uint8Array(Buffer.concat(chunks)) };
       });

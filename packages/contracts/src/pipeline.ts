@@ -21,6 +21,9 @@ export type ChangeStageBody = z.infer<typeof changeStageBodySchema>;
 export const addNoteBodySchema = z.strictObject({ text: z.string().trim().min(1).max(PIPELINE_NOTE_MAX_LENGTH) });
 export type AddNoteBody = z.infer<typeof addNoteBodySchema>;
 
+/** Marca de evento restaurado de backup: o autor do registro é quem restaurou (RLS). */
+const restoredMarkerSchema = z.object({ originalActorId: z.uuid().nullable(), jobId: z.uuid() });
+
 const eventBase = { id: z.uuid(), actorId: z.uuid().nullable(), createdAt: z.iso.datetime() };
 
 export const leadEventSchema = z.discriminatedUnion("type", [
@@ -32,9 +35,25 @@ export const leadEventSchema = z.discriminatedUnion("type", [
       to: pipelineStageSchema,
       lostReason: lostReasonSchema.nullable(),
       note: z.string().nullable(),
+      /** Presente quando o evento veio de um backup (E17): autor original, se conhecido. */
+      restored: restoredMarkerSchema.optional(),
     }),
   }),
-  z.object({ ...eventBase, type: z.literal("NOTE"), payload: z.object({ text: z.string() }) }),
+  z.object({
+    ...eventBase,
+    type: z.literal("NOTE"),
+    payload: z.object({ text: z.string(), restored: restoredMarkerSchema.optional() }),
+  }),
+  z.object({
+    ...eventBase,
+    type: z.literal("BACKUP_RESTORED"),
+    payload: z.object({
+      sourceWorkspaceName: z.string(),
+      exportedAt: z.iso.datetime(),
+      outcome: z.enum(["CREATED", "UPDATED"]),
+      jobId: z.uuid(),
+    }),
+  }),
   z.object({
     ...eventBase,
     type: z.literal("MESSAGE_SENT"),
